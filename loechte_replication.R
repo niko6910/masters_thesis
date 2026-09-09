@@ -1283,8 +1283,11 @@ table_5_swap[, -(1:2)] <- round(
 
 print(table_5_swap)
 
+table_5 <- table_5_option + table_5_swap[,3:ncol(table_5_swap)] 
 
-table_5 <- table_5_option + table_5_swap
+rownames(table_5) <- table_5_input$spot_rate_0
+
 
 print(table_5)
+
 
