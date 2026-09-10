@@ -561,17 +561,27 @@ print(figure_1)
 # ------------------------------------------------------------
 
 model_par <- list(
-  
+
   # Constant risk-free interest rate
   r = 0.05,
-  
+
   # Risk-neutral long-run mean freight rate
   # Daily USD
   theta_star = 20000,
-  
+
   # Speed of mean reversion
   kappa = 0.25,
-  
+
+  # Instantaneous freight-rate volatility
+  # Daily USD
+  sigma = c(
+    1000,
+    3000,
+    5000,
+    7000,
+    9000
+  ),
+
   # Scrap value of the ship
   scrap_value = 5e6
 
@@ -609,16 +619,7 @@ table_4_input <- list(
   remaining_ship_life = 25,
 
   # Strike price of the option
-  strike = 93e6,
-
-  # Freight rate volatility
-  sigma = c(
-    1000,
-    3000,
-    5000,
-    7000,
-    9000
-  )
+  strike = 93e6
 
 )
 
@@ -650,17 +651,21 @@ print(table_4)
 # ------------------------------------------------------------
 
 model_par <- list(
-  
+
   # Constant risk-free interest rate
   r = 0.05,
-  
+
   # Risk-neutral long-run mean freight rate
   # Daily USD
   theta_star = 20000,
-  
+
   # Speed of mean reversion
   kappa = 0.25,
-  
+
+  # Instantaneous freight-rate volatility
+  # Daily USD
+  sigma = 5000,
+
   # Scrap value of the ship
   scrap_value = 5e6
 
@@ -695,8 +700,6 @@ table_5_input <- list(
   # Strike price of the option
   strike = 93e6,
 
-  # Freight rate volatility
-  sigma = c(5000),
   
     # Previously fixed T/C rates
   previously_fixed_rate = c(

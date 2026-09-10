@@ -414,17 +414,17 @@ make_table_4 <- function(model_par, table_input) {
   out <- matrix(
     NA_real_,
     nrow = length(table_input$spot_rate_0),
-    ncol = length(table_input$sigma)
+    ncol = length(model_par$sigma)
   )
   
   for (i in seq_along(table_input$spot_rate_0)) {
     
-    for (j in seq_along(table_input$sigma)) {
+    for (j in seq_along(model_par$sigma)) {
       
       # Convert daily freight quantities to annualized quantities
       X_t <- days_in_year * table_input$spot_rate_0[i]
       theta_star <- days_in_year * model_par$theta_star
-      sigma <- days_in_year * table_input$sigma[j]
+      sigma <- days_in_year * model_par$sigma[j]
       
       
       # ------------------------------------------------------
@@ -533,7 +533,7 @@ make_table_4 <- function(model_par, table_input) {
   }
   
   rownames(out) <- table_input$spot_rate_0
-  colnames(out) <- table_input$sigma
+  colnames(out) <- model_par$sigma
   
   out
 }
