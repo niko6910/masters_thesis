@@ -1,0 +1,49 @@
+source("finite_differences_functions.R")
+
+
+# ============================================================
+# Model parameters
+# ============================================================
+
+model_par <- list(
+
+  r = 0.05,
+
+  theta_star = 20000,
+
+  kappa = 0.25,
+
+  scrap_value = 5e6,
+
+  sigma = 5000,
+
+  alpha = 0.5
+
+)
+
+
+# ============================================================
+# Table 6 / Figure 4 input
+# ============================================================
+
+table_6_input <- list(
+
+  spot_rate_0 = 20000,
+
+  time = 0,
+
+  maturity = 5,
+
+  remaining_ship_life = 25,
+
+  strike_at_0 = 102e6
+
+)
+
+
+
+fd_25000 <- finite_difference_tc_pop(
+  fixed_rate = 25000,
+  table_input = table_6_input,
+  model_par = model_par
+)
