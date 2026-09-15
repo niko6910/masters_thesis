@@ -51,7 +51,7 @@ table_6_input <- list(
 #     22500,
 #     25000
 #   )
-  previously_fixed_rate = 19500
+  previously_fixed_rate = 25000
 
 )
 
@@ -61,7 +61,7 @@ linear_strike <- function(table_input){
     (table_input$time / table_input$maturity)
 }
 
-# linear_strike(table_6_input)
+days_in_year <- 360
 
 # Defining the strike at maturity to be expected ship value at maturity at time t
 strike_at_mat <- ship_value_func(X = table_6_input$spot_rate_0,
@@ -266,7 +266,7 @@ for (i in (I - 1):0) {
 
     d_vector[j] <-
     -model_par$alpha *
-        (X[j] - table_6_input$previously_fixed_rate) -
+        (X[j] - table_6_input$previously_fixed_rate) * days_in_year -
 
     value_matrix[i + 2, j] / t_step -
 
@@ -291,7 +291,7 @@ for (i in (I - 1):0) {
         model_par$r *
         value_matrix[i + 2, j] +
 
-        (X[j] - table_6_input$previously_fixed_rate)
+        (X[j] - table_6_input$previously_fixed_rate) * days_in_year
 
     )
     # Note we use i + 2 because we are using the value matrix at time i + 1
@@ -341,10 +341,10 @@ for (i in (I - 1):0) {
             ) / X_step^2 -
         model_par$r *
         value_matrix[i + 2, 1] +
-        (X[1] - table_6_input$previously_fixed_rate)
+        (X[1] - table_6_input$previously_fixed_rate) * days_in_year
     ) -
     model_par$alpha * (
-        X[1] - table_6_input$previously_fixed_rate) -
+        X[1] - table_6_input$previously_fixed_rate) * days_in_year -
         value_matrix[i + 2, 1] / t_step
 
   # Note a few sign differences in the boundary conditions compared to the lower bound
@@ -387,10 +387,10 @@ for (i in (I - 1):0) {
             ) / X_step^2 -
         model_par$r *
         value_matrix[i + 2, J + 1] +
-        (X[J + 1] - table_6_input$previously_fixed_rate)
+        (X[J + 1] - table_6_input$previously_fixed_rate) * days_in_year
     ) -
     model_par$alpha * (
-        X[J + 1] - table_6_input$previously_fixed_rate) -
+        X[J + 1] - table_6_input$previously_fixed_rate) * days_in_year -
         value_matrix[i + 2, J + 1] / t_step
 
   
@@ -449,3 +449,211 @@ value_matrix[i + 1, j] <- max(
 }
 
 }
+
+
+# Check the terminal condition
+{
+terminal_expected <- pmax(
+  exercise_matrix[I + 1, ],
+  0
+)
+
+max(abs(
+  value_matrix[I + 1, ] -
+  terminal_expected
+))
+
+stopifnot(
+  all.equal(
+    value_matrix[I + 1, ],
+    terminal_expected
+  )
+)
+}
+
+# Check the American max condition everywhere
+{
+  min(
+  value_matrix[1:I, ] -
+  continuation_matrix[1:I, ],
+  na.rm = TRUE
+)
+
+min(
+  value_matrix[1:I, ] -
+  exercise_matrix[1:I, ],
+  na.rm = TRUE
+)
+}
+
+# Both 0, so the American condition is satisfied.
+{
+indicator_check <-
+  exercise_matrix[1:I, ] >
+  continuation_matrix[1:I, ]
+
+all(
+  exercise_indicator[1:I, ] ==
+  indicator_check,
+  na.rm = TRUE
+)
+}
+
+# Check monotonicity in the freight rate
+# Higher freight rates should lead to higher option values
+{
+all(diff(value_matrix[1, ]) >= -1e-6)
+
+check_rows <- c(
+  1,
+  round(I / 4),
+  round(I / 2),
+  round(3 * I / 4),
+  I
+)
+
+sapply(
+  check_rows,
+  function(row) {
+    all(diff(value_matrix[row, ]) >= -1e-6)
+  }
+)
+
+# Inspect exercise boundary 
+exercise_boundary <- rep(NA_real_, I + 1)
+
+for (i in 1:(I + 1)) {
+
+  exercise_nodes <- which(
+    exercise_indicator[i, ]
+  )
+
+  if (length(exercise_nodes) > 0) {
+    exercise_boundary[i] <-
+      X[min(exercise_nodes)]
+  }
+}
+}
+
+# Plot of the continuation value, exercise value, and contract value at time 0
+{
+plot(
+  X,
+  continuation_matrix[1, ],
+  type = "l",
+  xlab = "Freight rate",
+  ylab = "Value"
+)
+
+lines(
+  X,
+  exercise_matrix[1, ],
+  lty = 2
+)
+
+lines(
+  X,
+  value_matrix[1, ],
+  lty = 3
+)
+
+legend(
+  "topleft",
+  legend = c(
+    "Continuation",
+    "Exercise",
+    "Contract value"
+  ),
+  lty = c(1, 2, 3)
+)
+}
+# We know that the exercise-value curve is approximately linear in X. 
+# The ship value is affine in X and the strike at a fixed time is just a 
+# constant, so $V^{ship} - K(t)$ is affine in X.
+
+
+
+
+# ------------------------------------------------------------
+# Exercise boundary
+# ------------------------------------------------------------
+{
+time_grid <- seq(
+  0,
+  table_6_input$maturity,
+  length.out = I + 1
+)
+
+exercise_boundary <- rep(NA_real_, I + 1)
+
+for (i in 1:(I + 1)) {
+
+  exercise_nodes <- which(
+    exercise_indicator[i, ]
+  )
+
+  if (length(exercise_nodes) > 0) {
+
+    exercise_boundary[i] <- X[
+      min(exercise_nodes)
+    ]
+
+  }
+}
+
+# plot(
+#   time_grid,
+#   exercise_boundary,
+#   type = "l",
+#   xlab = "Time (years)",
+#   ylab = "Freight rate (daily)",
+#   main = "Critical Freight Rate Curve"
+# )
+plot(
+  time_grid,
+  exercise_boundary,
+  type = "l",
+  xlab = "Time (years)",
+  ylab = "Freight rate (daily)",
+  main = "Critical Freight Rate Curve",
+  xlim = c(0, 5),
+  ylim = c(0, 45000),
+  xaxs = "i",
+  yaxs = "i",
+  xaxt = "n",
+  yaxt = "n"
+)
+
+axis(
+  side = 1,
+  at = 0:5
+)
+
+axis(
+  side = 2,
+  at = seq(0, 45000, by = 5000),
+  las = 1
+)
+}
+
+
+
+# Where the graph becomes positive.
+positive_nodes <- which(exercise_boundary >= 0)
+
+first_positive_row <- min(positive_nodes)
+
+c(
+  time = time_grid[first_positive_row],
+  boundary = exercise_boundary[first_positive_row]
+)
+
+
+strike_at_mat / 1e6
+
+ship_value_func(
+  X = 20000,
+  time = 0,
+  scrap_time = 25,
+  model_par = model_par
+) / 1e6
