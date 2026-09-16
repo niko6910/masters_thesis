@@ -7,19 +7,33 @@ source("loechte_functions.R")
 
 
 # ============================================================
-# Helper function: linear strike
+# Helper function: linear strike and constant tc rate
 # ============================================================
 
-linear_strike <- function(
-  time,
+make_linear_strike_func <- function(
   strike_at_0,
   strike_at_mat,
   maturity
 ) {
 
-  strike_at_0 -
-    (strike_at_0 - strike_at_mat) *
-    (time / maturity)
+  function(t) {
+
+    strike_at_0 -
+      (strike_at_0 - strike_at_mat) *
+      (t / maturity)
+
+  }
+
+}
+
+
+make_constant_tc_rate_func <- function(
+  fixed_rate
+) {
+
+  function(t) {
+    fixed_rate
+  }
 
 }
 
@@ -29,7 +43,8 @@ linear_strike <- function(
 # ============================================================
 
 finite_difference_tc_pop <- function(
-  fixed_rate,
+  tc_rate_func,
+  strike_func,
   table_input,
   model_par,
   I = 1800L,
@@ -43,32 +58,11 @@ finite_difference_tc_pop <- function(
 
   days_in_year <- 360
 
-
-  # ----------------------------------------------------------
-  # Contractual T/C rate
-  # ----------------------------------------------------------
-  #
-  # For now the contractual rate is constant.
-  #
-  # We deliberately access it through a function so that later
-  # this can easily be replaced by a time-varying T/C rate.
-  # ----------------------------------------------------------
-
-  tc_rate_func <- function(t) {
-    fixed_rate
-  }
-
-
   # ----------------------------------------------------------
   # Strike at maturity
   # ----------------------------------------------------------
 
-  strike_at_mat <- ship_value_func(
-    X = table_input$spot_rate_0,
-    time = table_input$maturity,
-    scrap_time = table_input$remaining_ship_life,
-    model_par = model_par
-  )
+  strike_at_mat <- strike_func(table_input$maturity)
 
 
   # ----------------------------------------------------------
@@ -762,21 +756,7 @@ finite_difference_tc_pop <- function(
     # --------------------------------------------------------
     # Strike at current time
     # --------------------------------------------------------
-
-    strike_at_time_i <- linear_strike(
-
-      time = time_i,
-
-      strike_at_0 =
-        table_input$strike_at_0,
-
-      strike_at_mat =
-        strike_at_mat,
-
-      maturity =
-        table_input$maturity
-
-    )
+    strike_at_time_i <- strike_func(time_i)
 
 
     # --------------------------------------------------------
@@ -867,7 +847,10 @@ finite_difference_tc_pop <- function(
 
   list(
 
-    fixed_rate = fixed_rate,
+    tc_rate = sapply(
+    time_grid,
+    tc_rate_func
+    ),
 
     X = X,
 
