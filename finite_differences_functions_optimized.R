@@ -61,13 +61,16 @@ make_constant_tc_rate_func <- function(
 
 finite_difference_tc_pop <- function(
   tc_rate_func,
-  strike_func,
+  strike_func = NULL,
   table_input,
   model_par,
+  option_type = c("American", "Bermudan"),
   I = 1800L,
   J = 1000L,
   tail_prob = 0.0001
 ) {
+
+  option_type <- match.arg(option_type)
 
   # ----------------------------------------------------------
   # Check package
@@ -97,9 +100,58 @@ finite_difference_tc_pop <- function(
   # Strike at maturity
   # ----------------------------------------------------------
 
-  strike_at_mat <- strike_func(
-    table_input$maturity
-  )
+  if (option_type == "American") {
+    
+    strike_at_mat <- strike_func(
+      table_input$maturity
+    )
+
+  } else if (option_type == "Bermudan") {
+
+    # Check that Bermudan exercise information exists
+
+    if (
+      is.null(table_input$exercise_times) ||
+        is.null(table_input$exercise_strikes)
+    ) {
+      stop(
+        "For Bermudan options, table_input must contain ",
+        "exercise_times and exercise_strikes."
+      )
+    }
+
+    # Check that dates and strikes have same length
+
+    if (
+      length(table_input$exercise_times) !=
+        length(table_input$exercise_strikes)
+    ) {
+      stop(
+        "exercise_times and exercise_strikes must have ",
+        "the same length."
+      )
+    }
+
+    # Final exercise date must equal maturity
+
+    if (
+      max(table_input$exercise_times) !=
+        table_input$maturity
+    ) {
+      stop(
+        "For a Bermudan option, the final exercise date ",
+        "must equal maturity."
+      )
+    }
+
+    # Strike used at maturity
+
+    strike_at_mat <- table_input$exercise_strikes[
+      table_input$exercise_times ==
+        table_input$maturity
+    ]
+
+  }
 
 
   # ==========================================================
@@ -182,6 +234,45 @@ finite_difference_tc_pop <- function(
     length.out = I + 1
   )
 
+
+  # ==========================================================
+  # Bermudan exercise dates on the finite-difference grid
+  # ==========================================================
+
+  if (option_type == "Bermudan") {
+
+    exercise_indices <- vapply(
+      table_input$exercise_times,
+      function(t_ex) {
+
+        idx <- which.min(
+          abs(time_grid - t_ex)
+        )
+
+        # Require the Bermudan date to lie exactly on the grid
+
+        if (
+          abs(
+            time_grid[idx] - t_ex
+          ) > 1e-10
+        ) {
+          stop(
+            paste0(
+              "Exercise time ",
+              t_ex,
+              " does not lie exactly on the time grid. ",
+              "Choose I so that all exercise dates are grid points."
+            )
+          )
+        }
+
+        idx
+
+      },
+      integer(1)
+    )
+
+  }
 
   # ----------------------------------------------------------
   # CHANGE 1:
@@ -855,20 +946,139 @@ finite_difference_tc_pop <- function(
     ] <- C_i
 
 
-    # ========================================================
-    # American exercise condition
-    # ========================================================
+  #   # ========================================================
+  #   # American exercise condition
+  #   # ========================================================
 
-    strike_at_time_i <- strike_func(
-      time_i
+  #   strike_at_time_i <- strike_func(
+  #     time_i
+  #   )
+
+
+  #   # --------------------------------------------------------
+  #   # CHANGE 8:
+  #   # Calculate immediate exercise values for the entire
+  #   # freight-rate grid in one vectorized call.
+  #   # --------------------------------------------------------
+
+  #   exercise_value <- (
+
+  #     ship_value_func(
+  #       X = X,
+  #       time = time_i,
+  #       scrap_time = table_input$remaining_ship_life,
+  #       model_par = model_par
+  #     ) -
+
+  #       strike_at_time_i
+
+  #   )
+
+
+  #   exercise_matrix[
+  #     i + 1,
+  #   ] <- exercise_value
+
+
+  #   exercise_indicator[
+  #     i + 1,
+  #   ] <- (
+  #     exercise_value >
+  #       C_i
+  #   )
+
+
+  #   value_matrix[
+  #     i + 1,
+  #   ] <- pmax(
+  #     C_i,
+  #     exercise_value
+  #   )
+
+  # }
+
+  # ========================================================
+# Exercise condition
+# ========================================================
+
+if (option_type == "American") {
+
+  # ------------------------------------------------------
+  # American:
+  # Exercise is possible at every time step
+  # ------------------------------------------------------
+
+  strike_at_time_i <- strike_func(
+    time_i
+  )
+
+  exercise_value <- (
+
+    ship_value_func(
+      X = X,
+      time = time_i,
+      scrap_time = table_input$remaining_ship_life,
+      model_par = model_par
+    ) -
+
+      strike_at_time_i
+
+  )
+
+
+  exercise_matrix[
+    i + 1,
+  ] <- exercise_value
+
+
+  exercise_indicator[
+    i + 1,
+  ] <- (
+    exercise_value >
+      C_i
+  )
+
+
+  value_matrix[
+    i + 1,
+  ] <- pmax(
+    C_i,
+    exercise_value
+  )
+
+
+} else if (option_type == "Bermudan") {
+
+  # ------------------------------------------------------
+  # Bermudan:
+  # Exercise is only possible at specified exercise dates
+  # ------------------------------------------------------
+
+  current_row <- i + 1L
+
+  is_exercise_date <- (
+    current_row %in%
+      exercise_indices
+  )
+
+
+  if (is_exercise_date) {
+
+    # Find which Bermudan exercise date this row represents
+
+    exercise_position <- which(
+      exercise_indices ==
+        current_row
+    )
+
+    strike_at_time_i <- (
+      table_input$exercise_strikes[
+        exercise_position
+      ]
     )
 
 
-    # --------------------------------------------------------
-    # CHANGE 8:
-    # Calculate immediate exercise values for the entire
-    # freight-rate grid in one vectorized call.
-    # --------------------------------------------------------
+    # Immediate exercise value
 
     exercise_value <- (
 
@@ -903,6 +1113,29 @@ finite_difference_tc_pop <- function(
       C_i,
       exercise_value
     )
+
+
+  } else {
+
+    # Exercise not allowed at this time
+
+    exercise_matrix[
+      i + 1,
+    ] <- NA_real_
+
+
+    exercise_indicator[
+      i + 1,
+    ] <- FALSE
+
+
+    value_matrix[
+      i + 1,
+    ] <- C_i
+
+  }
+
+}
 
   }
 
@@ -984,7 +1217,25 @@ finite_difference_tc_pop <- function(
 
     exercise_indicator = exercise_indicator,
 
-    exercise_boundary = exercise_boundary
+    exercise_boundary = exercise_boundary,
+
+    option_type = option_type,
+
+    exercise_times = if (
+      option_type == "Bermudan"
+    ) {
+      table_input$exercise_times
+    } else {
+      NULL
+    },
+
+    exercise_strikes = if (
+      option_type == "Bermudan"
+    ) {
+      table_input$exercise_strikes
+    } else {
+      NULL
+    }
 
   )
 

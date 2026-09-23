@@ -83,48 +83,6 @@ strike_func <- make_linear_strike_func(
   maturity = table_6_input$maturity
 )
 
-
-# # ============================================================
-# # Run all Figure 4 contracts
-# # ============================================================
-
-# fixed_rates <- c(
-#   19500,
-#   20000,
-#   22500,
-#   25000
-# )
-
-
-# fd_results <- lapply(
-#   fixed_rates,
-#   function(rate) {
-
-#     tc_rate_func <- make_constant_tc_rate_func(
-#       fixed_rate = rate
-#     )
-
-#     finite_difference_tc_pop(
-#       tc_rate_func = tc_rate_func,
-#       strike_func = strike_func,
-#       table_input = table_6_input,
-#       model_par = model_par,
-#       tail_prob = 0.0001,
-#     )
-
-#   }
-# )
-# beep(sound = 8)
-
-# names(fd_results) <- as.character(
-#   fixed_rates
-# )
-
-
-
-
-
-
 # ============================================================
 # Plot exercise boundaries
 # ============================================================
@@ -294,6 +252,7 @@ fd_results <- lapply(
       strike_func = strike_func,
       table_input = table_6_input,
       model_par = model_par,
+      option_type = "American",
       I = 1800L,
       J = 10000L,
       tail_prob = 0.0001
@@ -403,6 +362,7 @@ fd_table6_results <- lapply(
       strike_func = strike_func,
       table_input = table_6_input,
       model_par = model_par,
+      option_type = "American",
       I = 1800L,
       J = 10000L,
       tail_prob = 0.0001
