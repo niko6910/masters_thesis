@@ -66,8 +66,10 @@ finite_difference_tc_pop <- function(
   model_par,
   option_type = c("American", "Bermudan"),
   I = 1800L,
-  J = 1000L,
-  tail_prob = 0.0001
+  J = 10000L,
+  tail_prob = 0.0000025,
+  X_min_override = NULL,
+  X_max_override = NULL
 ) {
 
   option_type <- match.arg(option_type)
@@ -181,6 +183,35 @@ finite_difference_tc_pop <- function(
   )
 
 
+  # # ==========================================================
+  # # Finite-difference freight-rate bounds (Constant spot rate)
+  # # ==========================================================
+
+  # spot_rate_0_constant <- model_par$theta_star
+
+  # # Conditional mean of X(T) given X(0)
+
+  # time_to_maturity <- (
+  #   table_input$maturity -
+  #     table_input$time
+  # )
+
+  # exp_kappa_T <- exp(
+  #   -model_par$kappa *
+  #     time_to_maturity
+  # )
+
+  # mean_X_T <- (
+  #   spot_rate_0_constant *
+  #     exp_kappa_T +
+  #     model_par$theta_star *
+  #     (
+  #       1 -
+  #         exp_kappa_T
+  #     )
+  # )
+
+
   # Conditional standard deviation of X(T) given X(0)
 
   sd_X_T <- (
@@ -201,17 +232,50 @@ finite_difference_tc_pop <- function(
 
   # Lower and upper grid boundaries
 
+  # x_min <- qnorm(
+  #   tail_prob,
+  #   mean = mean_X_T,
+  #   sd = sd_X_T
+  # )
+
+  # x_max <- qnorm(
+  #   1 - tail_prob,
+  #   mean = mean_X_T,
+  #   sd = sd_X_T
+  # )
+
+  # ============================================================
+# Freight-rate boundaries
+# ============================================================
+
+if (is.null(X_min_override)) {
+
   x_min <- qnorm(
     tail_prob,
     mean = mean_X_T,
     sd = sd_X_T
   )
 
+} else {
+
+  x_min <- X_min_override
+
+}
+
+
+if (is.null(X_max_override)) {
+
   x_max <- qnorm(
     1 - tail_prob,
     mean = mean_X_T,
     sd = sd_X_T
   )
+
+} else {
+
+  x_max <- X_max_override
+
+}
 
 
   # ==========================================================
