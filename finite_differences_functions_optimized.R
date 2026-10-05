@@ -97,6 +97,15 @@ finite_difference_tc_pop <- function(
 
   days_in_year <- 360
 
+  if (is.null(table_input$exercise_start_time)) {
+
+      exercise_start_time <- 0
+
+    } else {
+
+      exercise_start_time <- table_input$exercise_start_time
+
+    }
 
   # ----------------------------------------------------------
   # Strike at maturity
@@ -338,6 +347,47 @@ if (is.null(X_max_override)) {
 
   }
 
+  # ==========================================================
+  # Extension dates
+  # ==========================================================
+
+  if (is.null(table_input$extension_times)) {
+
+    extension_times <- numeric(0)
+    extension_indices <- integer(0)
+
+  } else {
+
+    extension_times <- table_input$extension_times
+
+    extension_indices <- vapply(
+      extension_times,
+      function(t_ex) {
+
+        idx <- which.min(
+          abs(time_grid - t_ex)
+        )
+
+        if (
+          abs(time_grid[idx] - t_ex) > 1e-10
+        ) {
+          stop(
+            paste0(
+              "Extension time ",
+              t_ex,
+              " does not lie exactly on the time grid. ",
+              "Choose I so that all extension dates are grid points."
+            )
+          )
+        }
+
+        idx
+      },
+      integer(1)
+    )
+
+  }
+
   # ----------------------------------------------------------
   # CHANGE 1:
   # Create the freight-rate grid directly instead of filling it
@@ -376,6 +426,11 @@ if (is.null(X_max_override)) {
     FALSE,
     nrow = I + 1,
     ncol = J + 1
+  )
+
+  stop_boundary <- rep(
+    NA_real_,
+    I + 1
   )
 
 
@@ -1010,106 +1065,326 @@ if (is.null(X_max_override)) {
     ] <- C_i
 
 
-  #   # ========================================================
-  #   # American exercise condition
-  #   # ========================================================
+#   #   # ========================================================
+#   #   # American exercise condition
+#   #   # ========================================================
 
-  #   strike_at_time_i <- strike_func(
-  #     time_i
-  #   )
-
-
-  #   # --------------------------------------------------------
-  #   # CHANGE 8:
-  #   # Calculate immediate exercise values for the entire
-  #   # freight-rate grid in one vectorized call.
-  #   # --------------------------------------------------------
-
-  #   exercise_value <- (
-
-  #     ship_value_func(
-  #       X = X,
-  #       time = time_i,
-  #       scrap_time = table_input$remaining_ship_life,
-  #       model_par = model_par
-  #     ) -
-
-  #       strike_at_time_i
-
-  #   )
+#   #   strike_at_time_i <- strike_func(
+#   #     time_i
+#   #   )
 
 
-  #   exercise_matrix[
-  #     i + 1,
-  #   ] <- exercise_value
+#   #   # --------------------------------------------------------
+#   #   # CHANGE 8:
+#   #   # Calculate immediate exercise values for the entire
+#   #   # freight-rate grid in one vectorized call.
+#   #   # --------------------------------------------------------
+
+#   #   exercise_value <- (
+
+#   #     ship_value_func(
+#   #       X = X,
+#   #       time = time_i,
+#   #       scrap_time = table_input$remaining_ship_life,
+#   #       model_par = model_par
+#   #     ) -
+
+#   #       strike_at_time_i
+
+#   #   )
 
 
-  #   exercise_indicator[
-  #     i + 1,
-  #   ] <- (
-  #     exercise_value >
-  #       C_i
-  #   )
+#   #   exercise_matrix[
+#   #     i + 1,
+#   #   ] <- exercise_value
 
 
-  #   value_matrix[
-  #     i + 1,
-  #   ] <- pmax(
-  #     C_i,
-  #     exercise_value
-  #   )
+#   #   exercise_indicator[
+#   #     i + 1,
+#   #   ] <- (
+#   #     exercise_value >
+#   #       C_i
+#   #   )
 
-  # }
 
-  # ========================================================
-# Exercise condition
-# ========================================================
+#   #   value_matrix[
+#   #     i + 1,
+#   #   ] <- pmax(
+#   #     C_i,
+#   #     exercise_value
+#   #   )
 
-if (option_type == "American") {
+#   # }
+
+#   # ========================================================
+# # Exercise condition
+# # ========================================================
+
+# if (option_type == "American") {
+
+#   # ------------------------------------------------------
+#   # American:
+#   # Exercise is possible at every time step
+#   # ------------------------------------------------------
+
+#   strike_at_time_i <- strike_func(
+#     time_i
+#   )
+
+#   exercise_value <- (
+
+#     ship_value_func(
+#       X = X,
+#       time = time_i,
+#       scrap_time = table_input$remaining_ship_life,
+#       model_par = model_par
+#     ) -
+
+#       strike_at_time_i
+
+#   )
+
+
+#   exercise_matrix[
+#     i + 1,
+#   ] <- exercise_value
+
+
+#   exercise_indicator[
+#     i + 1,
+#   ] <- (
+#     exercise_value >
+#       C_i
+#   )
+
+
+#   value_matrix[
+#     i + 1,
+#   ] <- pmax(
+#     C_i,
+#     exercise_value
+#   )
+
+
+# } 
+
+  # } 
+  # if (option_type == "American") {
+
+  # # ------------------------------------------------------
+  # # American:
+  # # Exercise is possible from exercise_start_time onward
+  # # ------------------------------------------------------
+
+  #   # if (time_i >= table_input$exercise_start_time) {
+  #   if (time_i >= exercise_start_time) {
+
+  #     strike_at_time_i <- strike_func(
+  #       time_i
+  #     )
+
+  #     exercise_value <- (
+
+  #       ship_value_func(
+  #         X = X,
+  #         time = time_i,
+  #         scrap_time = table_input$remaining_ship_life,
+  #         model_par = model_par
+  #       ) -
+
+  #         strike_at_time_i
+
+  #     )
+
+
+  #     exercise_matrix[
+  #       i + 1,
+  #     ] <- exercise_value
+
+
+  #     exercise_indicator[
+  #       i + 1,
+  #     ] <- (
+  #       exercise_value >
+  #         C_i
+  #     )
+
+
+  #     value_matrix[
+  #       i + 1,
+  #     ] <- pmax(
+  #       C_i,
+  #       exercise_value
+  #     )
+
+
+  #   } else {
+
+  #     # ----------------------------------------------------
+  #     # Lock-up period:
+  #     # purchase option cannot be exercised
+  #     # ----------------------------------------------------
+
+  #     exercise_matrix[
+  #       i + 1,
+  #     ] <- NA_real_
+
+
+  #     exercise_indicator[
+  #       i + 1,
+  #     ] <- FALSE
+
+
+  #     value_matrix[
+  #       i + 1,
+  #     ] <- C_i
+
+  #   }
+  
+  # } 
+
+  if (option_type == "American") {
+
+  current_row <- i + 1L
 
   # ------------------------------------------------------
-  # American:
-  # Exercise is possible at every time step
+  # Which decisions are available at this time?
   # ------------------------------------------------------
 
-  strike_at_time_i <- strike_func(
-    time_i
+  purchase_allowed <- (
+    time_i >= exercise_start_time
   )
 
-  exercise_value <- (
-
-    ship_value_func(
-      X = X,
-      time = time_i,
-      scrap_time = table_input$remaining_ship_life,
-      model_par = model_par
-    ) -
-
-      strike_at_time_i
-
+  exit_allowed <- (
+    current_row %in%
+      extension_indices
   )
 
 
-  exercise_matrix[
-    i + 1,
-  ] <- exercise_value
+  # ------------------------------------------------------
+  # Purchase value
+  # ------------------------------------------------------
+
+  if (purchase_allowed) {
+
+    strike_at_time_i <- strike_func(
+      time_i
+    )
+
+    exercise_value <- (
+      ship_value_func(
+        X = X,
+        time = time_i,
+        scrap_time = table_input$remaining_ship_life,
+        model_par = model_par
+      ) -
+        strike_at_time_i
+    )
+
+    exercise_matrix[
+      i + 1,
+    ] <- exercise_value
+
+  } else {
+
+    # -Inf makes purchase irrelevant in the max operation
+    exercise_value <- rep(
+      -Inf,
+      length(X)
+    )
+
+    exercise_matrix[
+      i + 1,
+    ] <- NA_real_
+
+  }
 
 
-  exercise_indicator[
-    i + 1,
-  ] <- (
-    exercise_value >
-      C_i
+  # ------------------------------------------------------
+  # Contract decision
+  # ------------------------------------------------------
+
+  if (exit_allowed) {
+
+    # Three alternatives:
+    #
+    # 1. Continue charter
+    # 2. Buy ship
+    # 3. Exit charter entirely
+    #
+    # Exit value = 0
+
+    value_matrix[
+      i + 1,
+    ] <- pmax(
+      C_i,
+      exercise_value,
+      0
+    )
+
+    exercise_indicator[
+      i + 1,
+    ] <- (
+      purchase_allowed &
+        exercise_value >
+        pmax(
+          C_i,
+          0
+        )
+    )
+
+    stop_nodes <- which(
+    C_i < 0 &
+      exercise_value < 0
   )
 
+  if (length(stop_nodes) > 0) {
 
-  value_matrix[
-    i + 1,
-  ] <- pmax(
-    C_i,
-    exercise_value
-  )
+    stop_boundary[
+      i + 1
+    ] <- max(
+      X[
+        stop_nodes
+      ]
+    )
 
+}
+
+  } else if (purchase_allowed) {
+
+    # Purchase option is alive,
+    # but the charter cannot simply be abandoned.
+
+    value_matrix[
+      i + 1,
+    ] <- pmax(
+      C_i,
+      exercise_value
+    )
+
+    exercise_indicator[
+      i + 1,
+    ] <- (
+      exercise_value >
+        C_i
+    )
+
+  } else {
+
+    # Lock-up period:
+    #
+    # Cannot buy and cannot terminate.
+    # Must continue.
+
+    value_matrix[
+      i + 1,
+    ] <- C_i
+
+    exercise_indicator[
+      i + 1,
+    ] <- FALSE
+
+  }
 
 } else if (option_type == "Bermudan") {
 
@@ -1299,7 +1574,13 @@ if (option_type == "American") {
       table_input$exercise_strikes
     } else {
       NULL
-    }
+    },
+
+    extension_times = extension_times,
+
+    extension_indices = extension_indices,
+
+    stop_boundary = stop_boundary
 
   )
 
