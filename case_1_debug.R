@@ -1277,9 +1277,9 @@ result_loechte <- finite_difference_european_diagnostic(
   table_input = european_fd_input,
   model_par = model_par_k1,
   boundary_type = "loechte",
-  I = 1800L,
-  J = 10000L,
-  tail_prob = 0.000001
+  # I = 1800L,
+  # J = 10000L,
+  # tail_prob = 0.000001
 )
 
 
@@ -1660,3 +1660,117 @@ round(
 # )
 
 # beep(sound = 4)
+
+
+
+
+
+
+
+
+
+source("finite_differences_functions_hybrid.R")
+source("case1_hybrid_table7.R")
+
+# Hybrid method with correct upper derivative
+table_7_hybrid_correct <- case1_hybrid_table7(
+  I_full = 1200L,
+  J = 1000L,
+  tail_prob = 3e-7,
+  use_loechte_C3 = FALSE
+)
+
+# Hybrid method with printed C.3 signs
+table_7_hybrid_loechte <- case1_hybrid_table7(
+  I_full = 1200L,
+  J = 1000L,
+  tail_prob = 3e-7,
+  use_loechte_C3 = TRUE
+)
+
+# Compare the two
+print(round(table_7_hybrid_correct, 3))
+print(round(table_7_hybrid_loechte, 3))
+
+# Differences from published Table 7
+print(round(
+  table_7_hybrid_correct - loechte_table_7_bermudan,
+  3
+))
+
+print(round(
+  table_7_hybrid_loechte - loechte_table_7_bermudan,
+  3
+))
+
+
+
+
+
+# ============================================================
+# Analytical benchmark: Always purchase the ship at t = 5
+# ============================================================
+
+buy_at_5 <- function(X, kappa) {
+
+  mp <- model_par
+  mp$kappa <- kappa
+
+  ship_value_func(
+    X = X,
+    time = 0,
+    scrap_time = 25,
+    model_par = mp
+  ) -
+    360 * 27450 * A_func(5, mp$r) -
+    exp(-5 * mp$r) * 61e6
+}
+
+
+# Exact strategy values in USD millions
+table_7_buy_at_5 <- sapply(
+  table_7_kappa,
+  function(k) {
+    buy_at_5(table_7_spot_rates, k) / 1e6
+  }
+)
+
+rownames(table_7_buy_at_5) <- table_7_spot_rates
+colnames(table_7_buy_at_5) <- table_7_kappa
+
+cat("\nAnalytical value of purchasing at t = 5:\n")
+print(round(table_7_buy_at_5, 3))
+
+
+# ============================================================
+# Compare your hybrid results against the analytical benchmark
+# ============================================================
+
+cat("\nHybrid FD minus analytical buy-at-5 value:\n")
+
+print(round(
+  table_7_hybrid_correct - table_7_buy_at_5,
+  3
+))
+
+
+# ============================================================
+# Check whether published values violate the lower bound
+# ============================================================
+
+cat("\nLøchte minus analytical buy-at-5 value:\n")
+
+print(round(
+  loechte_table_7_bermudan - table_7_buy_at_5,
+  3
+))
+
+cat("\nPublished entries below the analytical lower bound:\n")
+
+print(
+  which(
+    loechte_table_7_bermudan <
+      table_7_buy_at_5 - 0.001,
+    arr.ind = TRUE
+  )
+)

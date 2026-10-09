@@ -69,7 +69,8 @@ finite_difference_tc_pop <- function(
   J = 10000L,
   tail_prob = 0.0000025,
   X_min_override = NULL,
-  X_max_override = NULL
+  X_max_override = NULL,
+  use_loechte_C3 = FALSE
 ) {
 
   option_type <- match.arg(option_type)
@@ -603,6 +604,12 @@ if (is.null(X_max_override)) {
   # Upper boundary coefficients
   # ----------------------------------------------------------
 
+
+  # Correct versus published Appendix C.3 signs
+
+  upper_left_sign <- if (use_loechte_C3) -1 else 1
+  upper_mid_sign  <- if (use_loechte_C3)  4 else -4
+
   drift_upper <- (
     model_par$kappa *
       (
@@ -638,26 +645,36 @@ if (is.null(X_max_override)) {
   )
 
 
+  # beta_upper[2] <- model_par$alpha * (
+
+  #   -4 *
+  #     drift_upper /
+  #     (2 * X_step) -
+
+  #     model_par$sigma^2 /
+  #     X_step^2
+
+  # )
+
+
+  # beta_upper[1] <- model_par$alpha * (
+
+  #   drift_upper /
+  #     (2 * X_step) +
+
+  #     model_par$sigma^2 /
+  #     (2 * X_step^2)
+
+  # )
+
   beta_upper[2] <- model_par$alpha * (
-
-    -4 *
-      drift_upper /
-      (2 * X_step) -
-
-      model_par$sigma^2 /
-      X_step^2
-
+    upper_mid_sign * drift_upper / (2 * X_step) -
+      model_par$sigma^2 / X_step^2
   )
 
-
   beta_upper[1] <- model_par$alpha * (
-
-    drift_upper /
-      (2 * X_step) +
-
-      model_par$sigma^2 /
-      (2 * X_step^2)
-
+    upper_left_sign * drift_upper / (2 * X_step) +
+      model_par$sigma^2 / (2 * X_step^2)
   )
 
 
@@ -793,13 +810,20 @@ if (is.null(X_max_override)) {
     # Current and next contractual T/C rate
     # --------------------------------------------------------
 
-    tc_rate_i <- tc_rate_func(
-      time_i
+    # tc_rate_i <- tc_rate_func(
+    #   time_i
+    # )
+
+    # tc_rate_next <- tc_rate_func(
+    #   time_next
+    # )
+
+    tc_rate_mid <- tc_rate_func(
+    (time_i + time_next) / 2
     )
 
-    tc_rate_next <- tc_rate_func(
-      time_next
-    )
+    tc_rate_i <- tc_rate_mid
+    tc_rate_next <- tc_rate_mid
 
 
     # --------------------------------------------------------
@@ -995,14 +1019,20 @@ if (is.null(X_max_override)) {
       days_in_year
 
 
+    # upper_first_derivative_next <- (
+
+    #   V_next[J - 1] -
+    #     4 *
+    #     V_next[J] +
+    #     3 *
+    #     V_next[J + 1]
+
+    # ) * inv_2X_step
+
     upper_first_derivative_next <- (
-
-      V_next[J - 1] -
-        4 *
-        V_next[J] +
-        3 *
-        V_next[J + 1]
-
+    upper_left_sign * V_next[J - 1] +
+      upper_mid_sign * V_next[J] +
+      3 * V_next[J + 1]
     ) * inv_2X_step
 
 

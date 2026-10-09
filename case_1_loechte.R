@@ -815,36 +815,59 @@ table_7_kappa <- c(
 
 
 # ============================================================
+# Table 7: Bermudan and European T/C-POP
+# Finite differences + European closed-form benchmark
+# ============================================================
+
+# ------------------------------------------------------------
+# Numerical settings (Loechte replication)
+# ------------------------------------------------------------
+
+fd_I <- 1200L
+fd_J <- 1000L
+fd_tail_prob <- 3e-7
+
+# TRUE = signs printed in Løchte's Appendix C.3
+# FALSE = mathematically correct approximation
+fd_use_loechte_C3 <- TRUE
+
+# # ------------------------------------------------------------
+# # Numerical settings (My setup)
+# # ------------------------------------------------------------
+
+# fd_I <- 1800L
+# fd_J <- 10000L
+# fd_tail_prob <- 1e-10
+
+# # TRUE = signs printed in Løchte's Appendix C.3
+# # FALSE = mathematically correct approximation
+# fd_use_loechte_C3 <- FALSE
+
+# ------------------------------------------------------------
 # Empty result matrices
+# ------------------------------------------------------------
+
+make_result_matrix <- function() {
+  matrix(
+    NA_real_,
+    nrow = length(table_7_spot_rates),
+    ncol = length(table_7_kappa),
+    dimnames = list(
+      as.character(table_7_spot_rates),
+      as.character(table_7_kappa)
+    )
+  )
+}
+
+table_7_bermudan <- make_result_matrix()
+
+table_7_european <- make_result_matrix()
+
+table_7_european_closed <- make_result_matrix()
+
+
 # ============================================================
-
-table_7_bermudan <- matrix(
-  NA_real_,
-  nrow = length(table_7_spot_rates),
-  ncol = length(table_7_kappa)
-)
-
-table_7_european <- matrix(
-  NA_real_,
-  nrow = length(table_7_spot_rates),
-  ncol = length(table_7_kappa)
-)
-
-
-rownames(table_7_bermudan) <- table_7_spot_rates
-colnames(table_7_bermudan) <- table_7_kappa
-
-rownames(table_7_european) <- table_7_spot_rates
-colnames(table_7_european) <- table_7_kappa
-
-
-# ============================================================
-# Present value of the fixed charter payments
-# ============================================================
-#
-# Year 1-5:   27,450
-# Year 6-10:  22,600
-# Year 11-15: 19,750
+# Present value of fixed charter payments
 # ============================================================
 
 days_in_year <- 360
@@ -852,173 +875,134 @@ days_in_year <- 360
 pv_fixed_tc <- days_in_year * (
 
   27450 *
-    A_func(
-      5,
-      model_par$r
-    ) +
+    A_func(5, model_par$r) +
 
-  exp(
-    -model_par$r * 5
-  ) *
+  exp(-model_par$r * 5) *
     22600 *
-    A_func(
-      5,
-      model_par$r
-    ) +
+    A_func(5, model_par$r) +
 
-  exp(
-    -model_par$r * 10
-  ) *
+  exp(-model_par$r * 10) *
     19750 *
-    A_func(
-      5,
-      model_par$r
-    )
+    A_func(5, model_par$r)
 
 ) / 1e6
 
-table_7_X_used <- matrix(
-  NA_real_,
-  nrow = length(table_7_spot_rates),
-  ncol = length(table_7_kappa)
-)
-
-rownames(table_7_X_used) <- table_7_spot_rates
-colnames(table_7_X_used) <- table_7_kappa
-
 
 # ============================================================
-# Run once for each value of kappa
+# Run once for each kappa
 # ============================================================
 
 for (k in seq_along(table_7_kappa)) {
 
   current_kappa <- table_7_kappa[k]
 
-
   # ----------------------------------------------------------
-  # Change only kappa
+  # Model parameters
   # ----------------------------------------------------------
 
   model_par_k <- model_par
-
   model_par_k$kappa <- current_kappa
 
 
   # ----------------------------------------------------------
-  # Keep X(0) = theta* for construction of the FD grid
+  # Common grid centered at theta*
   # ----------------------------------------------------------
 
   table_input_k <- case_1_input
-
-  table_input_k$spot_rate_0 <- 20000
+  table_input_k$spot_rate_0 <- model_par_k$theta_star
 
 
   # ==========================================================
-  # Bermudan T/C-POP
+  # 1. Bermudan contract: finite differences
   # ==========================================================
 
-  fd_result <- finite_difference_tc_pop(
+  fd_bermudan <- finite_difference_tc_pop(
     tc_rate_func = tc_rate_func,
     table_input = table_input_k,
     model_par = model_par_k,
     option_type = "Bermudan",
-    I = 1800L,
-    J = 10000L,
-    tail_prob = 0.0000025
+    I = fd_I,
+    J = fd_J,
+    tail_prob = fd_tail_prob,
+    use_loechte_C3 = fd_use_loechte_C3
   )
-  # beep(sound = 4)
-
-  # # Make sure all Table 7 freight rates lie inside the grid
-
-  # if (
-  #   min(fd_result$X) > min(table_7_spot_rates) ||
-  #     max(fd_result$X) < max(table_7_spot_rates)
-  # ) {
-
-  #   stop(
-  #     paste0(
-  #       "FD grid does not cover all Table 7 spot rates for kappa = ",
-  #       current_kappa
-  #     )
-  #   )
-
-  # }
-
-
-  # ----------------------------------------------------------
-  # Extract C(X,0) at the Table 7 spot freight rates
-  # ----------------------------------------------------------
 
   table_7_bermudan[, k] <- approx(
-    x = fd_result$X,
-    y = fd_result$value_matrix[1, ],
+    x = fd_bermudan$X,
+    y = fd_bermudan$value_matrix[1, ],
     xout = table_7_spot_rates
   )$y / 1e6
 
-  # # ----------------------------------------------------------
-  # # Find the nearest grid points to the Table 7 spot freight rates
-  # # ----------------------------------------------------------
+  rm(fd_bermudan)
+  gc(verbose = FALSE)
 
-  # nearest_idx <- sapply(
-  #   table_7_spot_rates,
-  #   function(x_target) {
-  #     which.min(
-  #       abs(fd_result$X - x_target)
-  #     )
-  #   }
-  # )
-
-  # table_7_bermudan[, k] <- (
-  #   fd_result$value_matrix[
-  #     1,
-  #     nearest_idx
-  #   ] / 1e6
-  # )
-
-  # table_7_X_used[, k] <- fd_result$X[
-  #   nearest_idx
-  # ]
 
   # ==========================================================
-  # European T/C-POP
+  # 2. European contract: finite differences
   # ==========================================================
-  #
-  # Same contract, except purchase is only possible at t = 15.
+  # European = Bermudan with exercise only at t = 15
   # ==========================================================
 
-  european_input <- list(
+  european_input_k <- case_1_input
 
+  european_input_k$spot_rate_0 <- model_par_k$theta_star
+
+  european_input_k$exercise_times <-
+    case_1_input$maturity
+
+  european_input_k$exercise_strikes <-
+    tail(case_1_input$exercise_strikes, 1)
+
+
+  fd_european <- finite_difference_tc_pop(
+    tc_rate_func = tc_rate_func,
+    table_input = european_input_k,
+    model_par = model_par_k,
+    option_type = "Bermudan",
+    I = fd_I,
+    J = fd_J,
+    tail_prob = fd_tail_prob,
+    use_loechte_C3 = fd_use_loechte_C3
+  )
+
+  table_7_european[, k] <- approx(
+    x = fd_european$X,
+    y = fd_european$value_matrix[1, ],
+    xout = table_7_spot_rates
+  )$y / 1e6
+
+  rm(fd_european)
+  gc(verbose = FALSE)
+
+
+  # ==========================================================
+  # 3. European contract: closed-form solution
+  # ==========================================================
+  # Total value =
+  # PV(floating freight earnings)
+  # - PV(fixed charter payments)
+  # + European purchase option
+  # ==========================================================
+
+  european_input_closed <- list(
     spot_rate_0 = table_7_spot_rates,
-
     time = case_1_input$time,
-
     maturity = case_1_input$maturity,
-
     remaining_ship_life =
       case_1_input$remaining_ship_life,
-
-    strike =
-      case_1_input$exercise_strikes[
-        length(case_1_input$exercise_strikes)
-      ]
-
+    strike = tail(case_1_input$exercise_strikes, 1)
   )
 
 
-  # ----------------------------------------------------------
-  # European purchase-option component
-  # ----------------------------------------------------------
+  # European purchase-option value (USD millions)
 
   european_option <- make_table_4(
     model_par = model_par_k,
-    table_input = european_input
+    table_input = european_input_closed
   )[, 1]
 
 
-  # ----------------------------------------------------------
-  # Value of receiving the floating freight rate
-  # ----------------------------------------------------------
+  # PV of floating freight earnings (USD millions)
 
   pv_floating <- days_in_year * V_flow_func(
     X = table_7_spot_rates,
@@ -1030,193 +1014,430 @@ for (k in seq_along(table_7_kappa)) {
   ) / 1e6
 
 
-  # ----------------------------------------------------------
-  # European total contract value
-  # ----------------------------------------------------------
+  # Total European contract value (USD millions)
 
-  table_7_european[, k] <- (
+  table_7_european_closed[, k] <- (
     pv_floating -
       pv_fixed_tc +
       european_option
   )
 
-
-  # fd_result is very large, so remove it before next kappa
-
-  rm(fd_result)
-
-  gc()
-
 }
+
 beep(sound = 4)
 
+
 # ============================================================
-# Round results
+# Results
 # ============================================================
 
-table_7_bermudan <- round(
+cat("\nBermudan - Finite Differences\n")
+print(round(table_7_bermudan, 3))
+
+cat("\nEuropean - Finite Differences\n")
+print(round(table_7_european, 3))
+
+cat("\nEuropean - Closed Form\n")
+print(round(table_7_european_closed, 3))
+
+
+# ============================================================
+# Differences: FD minus closed form (USD millions)
+# ============================================================
+
+table_7_european_diff <- (
+  table_7_european -
+    table_7_european_closed
+)
+
+cat("\nEuropean FD minus Closed Form\n")
+print(round(table_7_european_diff, 3))
+
+
+
+# ============================================================
+# Changes in Bermudan contract values
+# ============================================================
+
+table_7_bermudan_diff <- apply(
   table_7_bermudan,
-  digits = 3
+  2,
+  diff
 )
 
-table_7_european <- round(
-  table_7_european,
-  digits = 3
+rownames(table_7_bermudan_diff) <- paste0(
+  table_7_spot_rates[-length(table_7_spot_rates)],
+  " - ",
+  table_7_spot_rates[-1]
 )
 
-# print(table_7_X_used)
-
-print(table_7_bermudan)
-
-print(table_7_european)
+print(round(table_7_bermudan_diff, 3))
 
 
 
 
-european_fd_input <- list(
 
-  spot_rate_0 = 20000,
+## Value at t = 0 of always purchasing the ship at t = 5 no matter the spot freight rate. 
+# This is a simple check of the model's output.
+# Parameters
+X_0 <- 5000
 
+model_par_k <- model_par
+model_par_k$kappa <- 1
+
+# Value of always purchasing the ship at t = 5
+C_buy_at_5 <- ship_value_func(
+  X = X_0,
   time = 0,
+  scrap_time = 25,
+  model_par = model_par_k
+) -
+  360 * 27450 * A_func(5, model_par_k$r) -
+  exp(-5 * model_par_k$r) * 61e6
 
-  maturity = 15,
-
-  remaining_ship_life = 25,
-
-  exercise_times = c(
-    15
-  ),
-
-  exercise_strikes = c(
-    24e6
-  )
-
-)
-
-
-european_fd_result <- finite_difference_tc_pop(
-  tc_rate_func = tc_rate_func,
-  table_input = european_fd_input,
-  model_par = model_par_k,
-  option_type = "Bermudan",
-  I = 1800L,
-  J = 10000L,
-  tail_prob = 0.000001
-)
-
-beep(sound = 4)
-
-approx(
-  x = european_fd_result$X,
-  y = european_fd_result$value_matrix[1, ],
-  xout = table_7_spot_rates
-)$y / 1e6
+# Value in USD millions
+round(C_buy_at_5 / 1e6, 3)
 
 
 
 
+# # ============================================================
+# # Empty result matrices
+# # ============================================================
 
-
-
-
-table_7_bermudan_test <- matrix(
-  NA_real_,
-  nrow = length(table_7_spot_rates),
-  ncol = length(table_7_kappa)
-)
-
-table_7_european_test <- matrix(
-  NA_real_,
-  nrow = length(table_7_spot_rates),
-  ncol = length(table_7_kappa)
-)
-
-
-rownames(table_7_bermudan_test) <- table_7_spot_rates
-colnames(table_7_bermudan_test) <- table_7_kappa
-
-rownames(table_7_european_test) <- table_7_spot_rates
-colnames(table_7_european_test) <- table_7_kappa
-
-fd_test_result <- finite_difference_tc_pop(
-  tc_rate_func = tc_rate_func,
-  table_input = table_input_k,
-  model_par = model_par_k,
-  option_type = "Bermudan",
-  I = 1800L,
-  J = 10000L,
-  tail_prob = 1e-7,       # ignored because bounds supplied
-  X_min_override = -15000,
-  X_max_override = 50000
-)
-
-table_7_bermudan_test[, k] <- approx(
-  x = fd_test_result$X,
-  y = fd_test_result$value_matrix[1, ],
-  xout = table_7_spot_rates
-)$y / 1e6
-
-
-range(fd_test_result$X)
-
-fd_test_result$x_min
-fd_test_result$x_max
-
-
-
-# 1. Is exercise really certain at t = 5?
-idx_5 <- which.min(
-  abs(fd_test_result$time_grid - 5)
-)
-
-range(
-  fd_test_result$exercise_matrix[idx_5, ] -
-    fd_test_result$continuation_matrix[idx_5, ],
-  na.rm = TRUE
-)
-
-
-
-
-
-
-# kappa_check <- c(0.25, 0.50, 0.75, 1.00)
-
-# exercise_gain_t5 <- sapply(
-#   kappa_check,
-#   function(kappa_value) {
-
-#     model_par_k <- model_par
-#     model_par_k$kappa <- kappa_value
-
-#     fd <- finite_difference_tc_pop(
-#       tc_rate_func = tc_rate_func,
-#       table_input = table_input_k,
-#       model_par = model_par_k,
-#       option_type = "Bermudan",
-#       I = 1800L,
-#       J = 10000L,
-#       X_min_override = -15000,
-#       X_max_override = 50000
-#     )
-
-#     idx_5 <- which.min(
-#       abs(fd$time_grid - 5)
-#     )
-
-#     c(
-#       min = min(
-#         fd$exercise_matrix[idx_5, ] -
-#           fd$continuation_matrix[idx_5, ],
-#         na.rm = TRUE
-#       ),
-#       max = max(
-#         fd$exercise_matrix[idx_5, ] -
-#           fd$continuation_matrix[idx_5, ],
-#         na.rm = TRUE
-#       )
-#     ) / 1e6
-#   }
+# table_7_bermudan <- matrix(
+#   NA_real_,
+#   nrow = length(table_7_spot_rates),
+#   ncol = length(table_7_kappa)
 # )
 
-# exercise_gain_t5
+# table_7_european <- matrix(
+#   NA_real_,
+#   nrow = length(table_7_spot_rates),
+#   ncol = length(table_7_kappa)
+# )
+
+
+# rownames(table_7_bermudan) <- table_7_spot_rates
+# colnames(table_7_bermudan) <- table_7_kappa
+
+# rownames(table_7_european) <- table_7_spot_rates
+# colnames(table_7_european) <- table_7_kappa
+
+
+# # ============================================================
+# # Present value of the fixed charter payments
+# # ============================================================
+# #
+# # Year 1-5:   27,450
+# # Year 6-10:  22,600
+# # Year 11-15: 19,750
+# # ============================================================
+
+# days_in_year <- 360
+
+# pv_fixed_tc <- days_in_year * (
+
+#   27450 *
+#     A_func(
+#       5,
+#       model_par$r
+#     ) +
+
+#   exp(
+#     -model_par$r * 5
+#   ) *
+#     22600 *
+#     A_func(
+#       5,
+#       model_par$r
+#     ) +
+
+#   exp(
+#     -model_par$r * 10
+#   ) *
+#     19750 *
+#     A_func(
+#       5,
+#       model_par$r
+#     )
+
+# ) / 1e6
+
+# table_7_X_used <- matrix(
+#   NA_real_,
+#   nrow = length(table_7_spot_rates),
+#   ncol = length(table_7_kappa)
+# )
+
+# rownames(table_7_X_used) <- table_7_spot_rates
+# colnames(table_7_X_used) <- table_7_kappa
+
+
+# # ============================================================
+# # Run once for each value of kappa
+# # ============================================================
+
+# for (k in seq_along(table_7_kappa)) {
+
+#   current_kappa <- table_7_kappa[k]
+
+
+#   # ----------------------------------------------------------
+#   # Change only kappa
+#   # ----------------------------------------------------------
+
+#   model_par_k <- model_par
+
+#   model_par_k$kappa <- current_kappa
+
+
+#   # ----------------------------------------------------------
+#   # Keep X(0) = theta* for construction of the FD grid
+#   # ----------------------------------------------------------
+
+#   table_input_k <- case_1_input
+
+#   table_input_k$spot_rate_0 <- 20000
+
+
+#   # ==========================================================
+#   # Bermudan T/C-POP
+#   # ==========================================================
+
+#   fd_result <- finite_difference_tc_pop(
+#     tc_rate_func = tc_rate_func,
+#     table_input = table_input_k,
+#     model_par = model_par_k,
+#     option_type = "Bermudan",
+#     # My setup
+#     # I = 1800L,
+#     # J = 10000L,
+#     # tail_prob = 1e-10,     # ignored if bounds supplied
+#     # Loechtes potential setup
+#     I = 1200L,
+#     J = 1000L,
+#     tail_prob = 3e-7,
+#     use_loechte_C3 = TRUE
+#   )
+#   # beep(sound = 4)
+
+
+#   # ----------------------------------------------------------
+#   # Extract C(X,0) at the Table 7 spot freight rates
+#   # ----------------------------------------------------------
+
+#   table_7_bermudan[, k] <- approx(
+#     x = fd_result$X,
+#     y = fd_result$value_matrix[1, ],
+#     xout = table_7_spot_rates
+#   )$y / 1e6
+
+#   # ==========================================================
+#   # European T/C-POP
+#   # ==========================================================
+#   #
+#   # Same contract, except purchase is only possible at t = 15.
+#   # ==========================================================
+
+#   european_input <- list(
+
+#     spot_rate_0 = table_7_spot_rates,
+
+#     time = case_1_input$time,
+
+#     maturity = case_1_input$maturity,
+
+#     remaining_ship_life =
+#       case_1_input$remaining_ship_life,
+
+#     strike =
+#       case_1_input$exercise_strikes[
+#         length(case_1_input$exercise_strikes)
+#       ]
+
+#   )
+
+
+#   # ----------------------------------------------------------
+#   # European purchase-option component
+#   # ----------------------------------------------------------
+
+#   european_option <- make_table_4(
+#     model_par = model_par_k,
+#     table_input = european_input
+#   )[, 1]
+
+
+#   # ----------------------------------------------------------
+#   # Value of receiving the floating freight rate
+#   # ----------------------------------------------------------
+
+#   pv_floating <- days_in_year * V_flow_func(
+#     X = table_7_spot_rates,
+#     time = case_1_input$time,
+#     maturity = case_1_input$maturity,
+#     theta_star = model_par_k$theta_star,
+#     kappa = model_par_k$kappa,
+#     r = model_par_k$r
+#   ) / 1e6
+
+
+#   # ----------------------------------------------------------
+#   # European total contract value
+#   # ----------------------------------------------------------
+
+#   table_7_european[, k] <- (
+#     pv_floating -
+#       pv_fixed_tc +
+#       european_option
+#   )
+
+
+#   # fd_result is very large, so remove it before next kappa
+
+#   rm(fd_result)
+
+#   gc()
+
+# } 
+# beep(sound = 4)
+
+# # ============================================================
+# # Round results
+# # ============================================================
+
+# table_7_bermudan <- round(
+#   table_7_bermudan,
+#   digits = 3
+# )
+
+# table_7_european <- round(
+#   table_7_european,
+#   digits = 3
+# )
+
+# # print(table_7_X_used)
+
+# print(table_7_bermudan)
+
+# print(table_7_european)
+
+
+# # Calculate vertical differences for each kappa
+# table_7_bermudan_diff <- apply(
+#   table_7_bermudan,
+#   2,
+#   diff
+# )
+
+# # Label rows by the change in X(0)
+# rownames(table_7_bermudan_diff) <- paste0(
+#   table_7_spot_rates[-length(table_7_spot_rates)],
+#   " - ",
+#   table_7_spot_rates[-1]
+# )
+
+# print(round(table_7_bermudan_diff, 3))
+
+
+
+# european_fd_input <- list(
+
+#   spot_rate_0 = 20000,
+
+#   time = 0,
+
+#   maturity = 15,
+
+#   remaining_ship_life = 25,
+
+#   exercise_times = c(
+#     15
+#   ),
+
+#   exercise_strikes = c(
+#     24e6
+#   )
+
+# )
+
+
+# european_fd_result <- finite_difference_tc_pop(
+#   tc_rate_func = tc_rate_func,
+#   table_input = european_fd_input,
+#   model_par = model_par_k,
+#   option_type = "Bermudan",
+#   I = 1200L,
+#   J = 1000L,
+#   tail_prob = 3e-7,
+#   use_loechte_C3 = TRUE
+# )
+
+# beep(sound = 4)
+
+# approx(
+#   x = european_fd_result$X,
+#   y = european_fd_result$value_matrix[1, ],
+#   xout = table_7_spot_rates
+# )$y / 1e6
+
+
+
+
+
+
+# # ============================================================
+# # European Table 7 using finite differences
+# # With incorrect Appendix C.3 signs
+# # ============================================================
+
+# table_7_european_fd <- matrix(
+#   NA_real_,
+#   nrow = length(table_7_spot_rates),
+#   ncol = length(table_7_kappa)
+# )
+
+# rownames(table_7_european_fd) <- table_7_spot_rates
+# colnames(table_7_european_fd) <- table_7_kappa
+
+
+# for (k in seq_along(table_7_kappa)) {
+
+#   # Model parameters
+#   model_par_k <- model_par
+#   model_par_k$kappa <- table_7_kappa[k]
+
+#   # European contract input
+#   european_input_k <- case_1_input
+
+#   european_input_k$spot_rate_0 <- 20000
+
+#   # Only exercise at maturity
+#   european_input_k$exercise_times <- 15
+#   european_input_k$exercise_strikes <- 24e6
+
+#   # Solve European contract using Bermudan solver
+#   fd_european <- finite_difference_tc_pop(
+#     tc_rate_func = tc_rate_func,
+#     table_input = european_input_k,
+#     model_par = model_par_k,
+#     option_type = "Bermudan",
+#     I = 1200L,
+#     J = 1000L,
+#     tail_prob = 3e-7,
+#     use_loechte_C3 = TRUE
+#   )
+
+#   # Extract values
+#   table_7_european_fd[, k] <- approx(
+#     x = fd_european$X,
+#     y = fd_european$value_matrix[1, ],
+#     xout = table_7_spot_rates
+#   )$y / 1e6
+
+#   rm(fd_european)
+#   gc(verbose = FALSE)
+# }
+
+# print(round(table_7_european_fd, 3))
