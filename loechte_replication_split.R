@@ -511,10 +511,17 @@ figure_1 <- ggplot(
     )
   ) +
 
+  # scale_y_continuous(
+  #   labels = function(x) {
+  #     paste0("$", x, "m")
+  #   }
+  # ) +
+
   scale_y_continuous(
-    labels = function(x) {
-      paste0("$", x, "m")
-    }
+    limits = c(0, 120),
+    breaks = seq(0, 120, by = 20),
+    minor_breaks = seq(0, 120, by = 10),
+    labels = function(x) paste0("$", x, "m")
   ) +
 
   labs(
@@ -543,6 +550,19 @@ figure_1 <- ggplot(
 
 
 print(figure_1)
+
+
+# # Create folder if it does not exist
+# dir.create("figures", showWarnings = FALSE)
+
+# Save Figure 1 as PDF
+ggsave(
+  filename = "figures/figure_1_ship_value.pdf",
+  plot = figure_1,
+  # device = cairo_pdf,
+  width = 8,
+  height = 6
+)
 
 # What we observe is that the probability band (not confidence interval) is
 # very wide in the beginning, but narrows down as time progresses. This is
@@ -622,7 +642,6 @@ table_4_input <- list(
   strike = 93e6
 
 )
-
 
 # ------------------------------------------------------------
 # Reproduce Table 4
@@ -759,7 +778,4 @@ rownames(table_5) <- table_5_input$spot_rate_0
 
 
 print(table_5)
-
-
-
 
