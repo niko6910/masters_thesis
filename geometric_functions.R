@@ -1,274 +1,103 @@
-
 # ============================================================
-# Geometric mean reversion extension
-# Reusable valuation functions
+# Geometric mean-reversion model: reusable valuation functions
+# Comparable to loechte_functions.R (arithmetic OU)
 # ============================================================
-
-source("loechte_functions.R")
+# Under Q: Y = log(X), dY = kappa_hat*(theta_hat_star-Y)dt
+#                         + sigma_hat*dW^Q.
+# Ship valuation is NOT performed here: see geometric_ship_cn.R.
 
 # ------------------------------------------------------------
-# V_g_flow_func
+# Match geometric stationary mean/variance of X to arithmetic OU
 # ------------------------------------------------------------
-
-V_g_flow_func <- function(X,
-                          time,
-                          maturity,
-                          theta_hat_star,
-                          kappa_hat,
-                          sigma_hat,
-                          r) {
-
-  if (any(!is.finite(X)) || any(X <= 0) ||
-      maturity < time || kappa_hat <= 0 || sigma_hat < 0) {
-    stop("Invalid parameters.")
+match_geometric_parameters <- function(kappa, theta_star, sigma) {
+  if (any(kappa <= 0) || any(theta_star <= 0) || any(sigma < 0)) {
+    stop("Require kappa > 0, theta_star > 0 and sigma >= 0.")
   }
+  sigma_hat <- sqrt(2 * kappa * log1p(sigma^2 / (2 * kappa * theta_star^2)))
+  theta_hat_star <- log(theta_star) - sigma_hat^2 / (4 * kappa)
+  list(kappa_hat = kappa, theta_hat_star = theta_hat_star, sigma_hat = sigma_hat)
+}
 
-  time_to_mat <- maturity - time
+# ------------------------------------------------------------
+# A_func, discount_factor_func: same conventions as Løchte
+# ------------------------------------------------------------
+A_func <- function(tau, delta) {
+  if (length(delta) != 1L || !is.finite(delta)) stop("delta must be finite.")
+  if (abs(delta) < 1e-12) return(tau)
+  -expm1(-tau * delta) / delta
+}
 
-  if (time_to_mat == 0) {
-    return(rep(0, length(X)))
+discount_factor_func <- function(tau, delta) exp(-tau * delta)
+
+# ------------------------------------------------------------
+# E^Q_t[X(t+tau)] (daily USD); vectorized in X and tau
+# ------------------------------------------------------------
+expected_freight_g_func <- function(X, tau, model_par) {
+  if (any(!is.finite(X)) || any(X <= 0) || any(tau < 0)) {
+    stop("X must be positive and tau non-negative.")
   }
+  kappa <- model_par$kappa_hat
+  theta <- model_par$theta_hat_star
+  sigma <- model_par$sigma_hat
+  decay <- exp(-kappa * tau)
+  mean_y <- theta + (log(X) - theta) * decay
+  var_y <- sigma^2 * (-expm1(-2 * kappa * tau)) / (2 * kappa)
+  exp(mean_y + 0.5 * var_y)
+}
 
-  # Numerical integration for each spot freight rate
-  value <- vapply(X, function(x) {
-
-    integrand <- function(u) {
-
-      b <- exp(-kappa_hat * (u - time))
-
-      x^b * exp(
-        -r * (u - time) +
-          theta_hat_star * (1 - b) +
-          sigma_hat^2 / (4 * kappa_hat) * (1 - b^2)
-      )
-    }
-
-    integrate(
-      integrand,
-      lower = time,
-      upper = maturity,
-      rel.tol = 1e-9
-    )$value
-
+# ------------------------------------------------------------
+# V_g_flow_func: discounted EXPECTED freight flow (USD/day x years)
+# Integration remains suitable for fair charter rates; ship values
+# are calculated exclusively by the finite-difference ship solver.
+# ------------------------------------------------------------
+V_g_flow_func <- function(X, time, maturity, theta_hat_star,
+                          kappa_hat, sigma_hat, r) {
+  if (maturity < time || any(X <= 0) || any(!is.finite(X))) {
+    stop("Invalid freight rate or contract dates.")
+  }
+  if (maturity == time) return(rep(0, length(X)))
+  pars <- list(theta_hat_star = theta_hat_star,
+               kappa_hat = kappa_hat, sigma_hat = sigma_hat)
+  vapply(X, function(x) {
+    stats::integrate(function(tau) {
+      exp(-r * tau) * expected_freight_g_func(x, tau, pars)
+    }, lower = 0, upper = maturity - time, rel.tol = 1e-9)$value
   }, numeric(1))
-
-  value
 }
 
-
-# ------------------------------------------------------------
-# fair_tc_rate_g_func
-# ------------------------------------------------------------
-
-fair_tc_rate_g_func <- function(X,
-                                time,
-                                maturity,
-                                theta_hat_star,
-                                kappa_hat,
-                                sigma_hat,
-                                r) {
-
-  if (maturity <= time) {
-    stop("Maturity must be greater than current time.")
-  }
-
-  floating_value <- V_g_flow_func(
-    X = X,
-    time = time,
-    maturity = maturity,
-    theta_hat_star = theta_hat_star,
-    kappa_hat = kappa_hat,
-    sigma_hat = sigma_hat,
-    r = r
-  )
-
-  fixed_rate <- floating_value /
-    A_func(maturity - time, r)
-
-  fixed_rate
+fair_tc_rate_g_func <- function(X, time, maturity, theta_hat_star,
+                                kappa_hat, sigma_hat, r) {
+  if (maturity <= time) stop("Maturity must be after valuation time.")
+  V_g_flow_func(X, time, maturity, theta_hat_star,
+                kappa_hat, sigma_hat, r) / A_func(maturity - time, r)
 }
-
-
-# ------------------------------------------------------------
-# ship_value_g_func
-# ------------------------------------------------------------
-
-ship_value_g_func <- function(X,
-                              time,
-                              scrap_time,
-                              model_par) {
-
-  days_in_year <- 360
-
-  remaining_life <- scrap_time - time
-
-  value <- (
-    days_in_year *
-      V_g_flow_func(
-        X = X,
-        time = time,
-        maturity = scrap_time,
-        theta_hat_star = model_par$theta_hat_star,
-        kappa_hat = model_par$kappa_hat,
-        sigma_hat = model_par$sigma_hat,
-        r = model_par$r
-      ) +
-      discount_factor_func(
-        tau = remaining_life,
-        delta = model_par$r
-      ) *
-      model_par$scrap_value
-  )
-
-  value
-}
-
-
-
-
-# ============================================================
-# Geometric mean reversion - Table functions
-# ============================================================
-
-
-# ------------------------------------------------------------
-# make_table_1_g
-# ------------------------------------------------------------
 
 make_table_1_g <- function(model_par, table_input) {
-
-  # Empty result matrix
-  out <- matrix(
-    NA_real_,
-    nrow = length(model_par$kappa_hat),
-    ncol = length(table_input$spot_rate_0)
-  )
-
-  # Calculate fair T/C rate for each combination
-  # of kappa and current spot freight rate
+  out <- matrix(NA_real_, length(model_par$kappa_hat),
+                length(table_input$spot_rate_0),
+                dimnames = list(model_par$kappa_hat, table_input$spot_rate_0))
   for (i in seq_along(model_par$kappa_hat)) {
-
-    for (j in seq_along(table_input$spot_rate_0)) {
-
-      out[i, j] <- fair_tc_rate_g_func(
-        X = table_input$spot_rate_0[j],
-        time = table_input$time,
-        maturity = table_input$maturity,
-        theta_hat_star = model_par$theta_hat_star[i],
-        kappa_hat = model_par$kappa_hat[i],
-        sigma_hat = model_par$sigma_hat[i],
-        r = model_par$r
-      )
-    }
+    out[i, ] <- fair_tc_rate_g_func(
+      X = table_input$spot_rate_0, time = table_input$time,
+      maturity = table_input$maturity,
+      theta_hat_star = model_par$theta_hat_star[i],
+      kappa_hat = model_par$kappa_hat[i],
+      sigma_hat = model_par$sigma_hat[i], r = model_par$r)
   }
-
-  rownames(out) <- model_par$kappa_hat
-  colnames(out) <- table_input$spot_rate_0
-
   out
 }
-
-
-# ------------------------------------------------------------
-# make_table_2_g
-# ------------------------------------------------------------
 
 make_table_2_g <- function(model_par, table_input) {
-
-  days_in_year <- 360
-
-  # Empty vector for current fair T/C rates
-  current_daily_tc_rates <- rep(
-    NA_real_,
-    length(table_input$spot_rate_0)
-  )
-
-  # Empty result matrix
-  out <- matrix(
-    NA_real_,
-    nrow = length(table_input$spot_rate_0),
-    ncol = length(table_input$previously_fixed_rate)
-  )
-
-  # Calculate current fair T/C rates
-  for (i in seq_along(table_input$spot_rate_0)) {
-
-    current_daily_tc_rates[i] <- fair_tc_rate_g_func(
-      X = table_input$spot_rate_0[i],
-      time = table_input$time,
-      maturity = table_input$maturity,
-      theta_hat_star = model_par$theta_hat_star,
-      kappa_hat = model_par$kappa_hat,
-      sigma_hat = model_par$sigma_hat,
-      r = model_par$r
-    )
-  }
-
-  # Calculate value of existing T/C contracts
-  for (i in seq_along(table_input$spot_rate_0)) {
-
-    for (j in seq_along(table_input$previously_fixed_rate)) {
-
-      out[i, j] <- (
-        days_in_year *
-          (current_daily_tc_rates[i] -
-             table_input$previously_fixed_rate[j]) *
-          A_func(
-            table_input$maturity - table_input$time,
-            model_par$r
-          )
-      ) / 1e6
-    }
-  }
-
-  colnames(out) <- table_input$previously_fixed_rate
-
-  out <- data.frame(
-    spot_rate_0 = table_input$spot_rate_0,
-    current_daily_tc_rate = current_daily_tc_rates,
-    out,
-    check.names = FALSE
-  )
-
-  out
+  fair <- fair_tc_rate_g_func(
+    X = table_input$spot_rate_0, time = table_input$time,
+    maturity = table_input$maturity,
+    theta_hat_star = model_par$theta_hat_star,
+    kappa_hat = model_par$kappa_hat, sigma_hat = model_par$sigma_hat,
+    r = model_par$r)
+  rates <- table_input$previously_fixed_rate
+  values <- 360 * outer(fair, rates, "-") *
+    A_func(table_input$maturity - table_input$time, model_par$r) / 1e6
+  colnames(values) <- as.character(rates)
+  data.frame(spot_rate_0 = table_input$spot_rate_0,
+             current_daily_tc_rate = fair, values, check.names = FALSE)
 }
-
-
-# ------------------------------------------------------------
-# make_table_3_g
-# ------------------------------------------------------------
-
-make_table_3_g <- function(model_par, table_input) {
-
-  # Empty result matrix
-  out <- matrix(
-    NA_real_,
-    nrow = length(table_input$spot_rate_0),
-    ncol = length(table_input$remaining_ship_life)
-  )
-
-  # Calculate ship values
-  for (i in seq_along(table_input$spot_rate_0)) {
-
-    for (j in seq_along(table_input$remaining_ship_life)) {
-
-      ship_maturity <- table_input$time +
-        table_input$remaining_ship_life[j]
-
-      out[i, j] <- ship_value_g_func(
-        X = table_input$spot_rate_0[i],
-        time = table_input$time,
-        scrap_time = ship_maturity,
-        model_par = model_par
-      ) / 1e6
-    }
-  }
-
-  rownames(out) <- table_input$spot_rate_0
-  colnames(out) <- table_input$remaining_ship_life
-
-  out
-}
-
-
-
