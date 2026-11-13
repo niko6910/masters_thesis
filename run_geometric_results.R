@@ -35,7 +35,7 @@ model_par_g <- c(
 # ============================================================
 
 I <- 1800L
-J <- 1000L
+J <- 10000L
 I_ship <- 1200L
 
 spot_rates <- c(
@@ -562,24 +562,53 @@ table_6_input <- list(
   strike_at_0 = 102e6
 )
 
-# Keep the original arithmetic OU terminal strike.
-strike_at_mat <- (
-  360 * theta_ou * A_func(
-    table_6_input$remaining_ship_life - table_6_input$maturity,
-    model_par_g$r
-  ) +
-    exp(
-      -model_par_g$r * (
-        table_6_input$remaining_ship_life - table_6_input$maturity
-      )
-    ) * model_par_g$scrap_value
+# # Keep the original arithmetic OU terminal strike.
+# strike_at_mat <- (
+#   360 * theta_ou * A_func(
+#     table_6_input$remaining_ship_life - table_6_input$maturity,
+#     model_par_g$r
+#   ) +
+#     exp(
+#       -model_par_g$r * (
+#         table_6_input$remaining_ship_life - table_6_input$maturity
+#       )
+#     ) * model_par_g$scrap_value
+# )
+
+# strike_func <- make_linear_strike_func(
+#   strike_at_0 = table_6_input$strike_at_0,
+#   strike_at_mat = strike_at_mat,
+#   maturity = table_6_input$maturity
+# )
+
+
+# ============================================================
+# Terminal strike: Geometric mean reversion
+# ============================================================
+
+ship_at_maturity <- ship_value_cn_g(
+  model_par = model_par_g,
+  scrap_time = table_6_input$remaining_ship_life,
+  time = table_6_input$maturity,
+  I = I_ship,
+  J = J,
+  X_eval = table_6_input$spot_rate_0,
+  X_min_override = 1,
+  X_max_override = 65000,
+  store_surface = FALSE
 )
+
+strike_at_mat <- ship_at_maturity$value_at_spot
 
 strike_func <- make_linear_strike_func(
   strike_at_0 = table_6_input$strike_at_0,
   strike_at_mat = strike_at_mat,
   maturity = table_6_input$maturity
 )
+
+cat("\nGeometric terminal strike (USD millions):\n")
+print(strike_at_mat / 1e6)
+
 
 american_rates <- c(
   19500,
@@ -602,7 +631,7 @@ fd_results <- lapply(
       I = I,
       J = J,
       I_ship = I_ship,
-      X_min_override = 1000,
+      X_min_override = 1,
       X_max_override = 65000
     )
   }
@@ -648,13 +677,100 @@ cat("\nTABLE 6: American T/C-POP values (USD millions)\n")
 print(round(table_6_g, 3))
 
 
-# ------------------------------------------------------------
+# ============================================================
+# Table 6: European T/C-POP values
+# ============================================================
+
+fd_results_european <- lapply(
+  american_rates,
+  function(rate) {
+
+    finite_difference_tc_pop_g(
+      tc_rate_func = make_constant_tc_rate_func(rate),
+      strike_func = strike_func,
+      table_input = table_6_input,
+      model_par = model_par_g,
+      option_type = "European",
+      I = I,
+      J = J,
+      I_ship = I_ship,
+      X_min_override = 1,
+      X_max_override = 65000
+    )
+  }
+)
+
+names(fd_results_european) <- as.character(american_rates)
+
+
+table_6_g_european <- sapply(
+  fd_results_european,
+  function(z) {
+
+    stats::approx(
+      x = z$Y,
+      y = z$value_matrix[1L, ],
+      xout = log(table_6_spots)
+    )$y / 1e6
+
+  }
+)
+
+rownames(table_6_g_european) <- as.character(table_6_spots)
+
+cat("\nTABLE 6: European T/C-POP values (USD millions)\n")
+
+print(round(table_6_g_european, 3))
+
+
+# ============================================================
+# Table 6: Early-exercise premium
+# ============================================================
+
+table_6_g_premium <- (
+  table_6_g - table_6_g_european
+)
+
+cat("\nTABLE 6: Early-exercise premium (USD millions)\n")
+
+print(round(table_6_g_premium, 3))
+
+
+
+# ============================================================
+# Table 6: Optimal exercise decisions at t = 0
+# ============================================================
+
+table_6_exercise_g <- sapply(
+  fd_results,
+  function(z) {
+
+    j <- sapply(
+      table_6_spots,
+      function(x) {
+        which.min(abs(z$Y - log(x)))
+      }
+    )
+
+    as.integer(z$exercise_indicator[1L, j])
+  }
+)
+
+rownames(table_6_exercise_g) <- as.character(table_6_spots)
+
+cat("\nTABLE 6: Exercise decisions (1 = exercise, 0 = continue)\n")
+
+print(table_6_exercise_g)
+
+
+
+# ============================================================
 # Figure 4: Critical freight-rate curves
-# ------------------------------------------------------------
+# ============================================================
 
 plot_exercise_boundaries_g <- function(
   results,
-  title = "Critical Freight Rates - Geometric Mean Reversion",
+  title = "Critical Freight Rate Curves - Geometric Mean Reversion",
   ylim = c(0, 55000)
 ) {
 
@@ -666,60 +782,127 @@ plot_exercise_boundaries_g <- function(
     "#A6D854"
   )
 
+  curve_cols <- rep(
+    curve_cols,
+    length.out = length(results)
+  )
+
   par(
     mar = c(4.2, 6.2, 3.5, 1.5),
     mgp = c(2.2, 0.7, 0)
   )
 
+
+  # ==========================================================
+  # Empty plot
+  # ==========================================================
+
   plot(
     NA,
     xlim = range(results[[1]]$time_grid),
     ylim = ylim,
-    xlab = "Time (years)",
-    ylab = "Critical freight rate (USD/day)",
+    xlab = "",
+    ylab = "",
     main = title,
-    bty = "l",
+    xaxs = "i",
+    yaxs = "i",
     xaxt = "n",
-    yaxt = "n"
+    yaxt = "n",
+    bty = "l"
   )
+
+
+  # ==========================================================
+  # Axes
+  # ==========================================================
 
   axis(
     side = 1,
-    at = seq(0, table_6_input$maturity, by = 1)
+    at = seq(
+      min(results[[1]]$time_grid),
+      max(results[[1]]$time_grid),
+      by = 1
+    )
   )
 
-  ticks <- seq(ylim[1], ylim[2], by = 5000)
+  y_ticks <- seq(
+    ylim[1],
+    ylim[2],
+    by = 5000
+  )
 
   axis(
     side = 2,
-    at = ticks,
-    labels = format(ticks, big.mark = ","),
+    at = y_ticks,
+    labels = format(
+      y_ticks,
+      big.mark = ",",
+      scientific = FALSE
+    ),
     las = 1
   )
 
-  abline(
-    h = ticks,
-    col = "grey90"
+  mtext(
+    "Time (years)",
+    side = 1,
+    line = 2.4
   )
 
-  for (j in seq_along(results)) {
+  mtext(
+    "Critical freight rate (USD/day)",
+    side = 2,
+    line = 4.6
+  )
+
+
+  # ==========================================================
+  # Grid lines
+  # ==========================================================
+
+  abline(
+    h = y_ticks[y_ticks > ylim[1] & y_ticks < ylim[2]],
+    col = "grey90",
+    lty = 1
+  )
+
+
+  # ==========================================================
+  # Exercise boundary curves
+  # ==========================================================
+
+  for (i in seq_along(results)) {
 
     lines(
-      x = results[[j]]$time_grid,
-      y = results[[j]]$exercise_boundary,
-      col = curve_cols[j],
+      x = results[[i]]$time_grid,
+      y = results[[i]]$exercise_boundary,
+      col = curve_cols[i],
       lwd = 2.5
     )
+
   }
+
+
+  # ==========================================================
+  # Legend
+  # ==========================================================
 
   legend(
     "topright",
-    legend = paste0("T/C rate = ", names(results)),
-    col = curve_cols[seq_along(results)],
+    legend = paste0(
+      "T/C rate = ",
+      format(
+        as.numeric(names(results)),
+        big.mark = ",",
+        scientific = FALSE
+      )
+    ),
+    col = curve_cols,
     lwd = 2.5,
-    bty = "n"
+    bty = "n",
+    inset = 0.02
   )
 }
+
 
 dir.create("figures", showWarnings = FALSE)
 
