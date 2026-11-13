@@ -269,3 +269,6 @@ make_table_3_g <- function(model_par, table_input) {
 
   out
 }
+
+
+
