@@ -1298,3 +1298,4 @@ round(C_buy_at_5 / 1e6, 3)
 # }
 
 # print(round(table_7_european_fd, 3))
+
