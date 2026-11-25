@@ -11,7 +11,7 @@ library(beepr)
 
 case_2_input <- list(
 
-  spot_rate_0 = 5000,
+  spot_rate_0 = 9000,
 
   time = 0,
 
@@ -130,6 +130,91 @@ strike_func(3) / 1e6
 strike_func(8) / 1e6
 
 
+# case_2_no_extension <- finite_difference_tc_pop(
+
+#   tc_rate_func = tc_rate_func,
+
+#   strike_func = strike_func,
+
+#   table_input = case_2_input,
+
+#   model_par = model_par,
+
+#   option_type = "American",
+
+#   I = 2880L,
+
+#   J = 10000L,
+
+#   tail_prob = 0.000001
+
+# #   X_min_override = 0,
+
+# #   X_max_override = 25000
+
+# )
+
+# beep(sound = 4)
+
+
+# case_2_no_extension$x_min
+# case_2_no_extension$x_max
+
+
+# # ============================================================
+# # Figure 9 - lower curve only
+# # American purchase option from t = 3
+# # No extension / exit options
+# # ============================================================
+
+# plot(
+#   case_2_no_extension$time_grid,
+#   case_2_no_extension$exercise_boundary,
+#   type = "l",
+#   lwd = 2.5,
+#   xlim = c(0, 8),
+#   ylim = c(0, 7000),
+#   xlab = "Time (years)",
+#   ylab = "Critical freight rate (USD/day)",
+#   main = "Critical Freight Rate for Exercise",
+#   xaxt = "n",
+#   yaxt = "n"
+# )
+
+# axis(
+#   side = 1,
+#   at = 0:8
+# )
+
+# axis(
+#   side = 2,
+#   at = seq(
+#     0,
+#     7000,
+#     by = 1000
+#   ),
+#   las = 1
+# )
+
+# grid(
+#   nx = NULL,
+#   ny = NULL,
+#   lty = 1,
+#   lwd = 0.5,
+#   col = "grey90"
+# )
+
+# abline(
+#   v = 3,
+#   lty = 2,
+#   col = "grey60"
+# )
+
+
+
+
+
+
 # ============================================================
 # Case 2 WITH extension options
 # ============================================================
@@ -204,18 +289,9 @@ stop_values <- case_2_with_extension$stop_boundary[
 
 
 pdf(
-  "figures/critical_freight_rate_extension_options.pdf",
-  width = 9,
-  height = 5.5
-)
-
-par(
-  mar = c(
-    4.5,  # bottom
-    6.0,  # left
-    3.5,  # top
-    1.5   # right
-  )
+  "figures/critical_freight_rate_extension_options_wrong.pdf",
+  width = 8,
+  height = 7
 )
 
 
@@ -225,7 +301,7 @@ plot(
   xlim = c(0, 8),
   ylim = c(0, 7000),
   xlab = "Time (years)",
-  ylab = "",
+  ylab = "Freight rate (daily)",
   main = paste(
     "Critical freight rate curves for American-style T/C-POP",
     "with lockup period and extension options",
@@ -235,21 +311,11 @@ plot(
   yaxt = "n"
 )
 
-mtext(
-  "Freight rate (daily)",
-  side = 2,
-  line = 3.5
-)
 
-
-# Subtle grid aligned with axis ticks
-abline(
-  v = 0:8,
-  h = seq(
-    0,
-    7000,
-    by = 1000
-  ),
+# Subtle grid behind everything
+grid(
+  nx = 8,
+  ny = 7,
   lty = 1,
   lwd = 0.5,
   col = "grey90"
@@ -299,7 +365,6 @@ lines(
   lty = 2
 )
 
-
 # ------------------------------------------------------------
 # Line at t = 3, where American exercise is allowed
 # ------------------------------------------------------------
@@ -309,7 +374,6 @@ abline(
   lty = 2,
   col = "grey60"
 )
-
 
 # ------------------------------------------------------------
 # Stopping points at t = 5, 6, 7
@@ -384,7 +448,11 @@ text(
 
 box()
 
+
 dev.off()
+
+
+
 
 
 
@@ -448,21 +516,32 @@ case_2_without_extension_kappa_025 <- finite_difference_tc_pop(
 
 beep(sound = 4)
 
+# ============================================================
+# Recreate Figure 9
+# ============================================================
+
+# Extension stopping points
+stop_idx <- which(
+  !is.na(case_2_with_extension_kappa_025$stop_boundary)
+)
+
+stop_times <- case_2_with_extension_kappa_025$time_grid[
+  stop_idx
+]
+
+stop_values <- case_2_with_extension_kappa_025$stop_boundary[
+  stop_idx
+]
+
+
+
+
 
 
 pdf(
   "figures/critical_freight_rate_extension_options_lower_boundary.pdf",
-  width = 9,
-  height = 5.5
-)
-
-par(
-  mar = c(
-    4.5,  # bottom
-    6.0,  # left
-    3.5,  # top
-    1.5   # right
-  )
+  width = 8,
+  height = 7
 )
 
 
@@ -472,7 +551,7 @@ plot(
   xlim = c(0, 8),
   ylim = c(-12000, -5000),
   xlab = "Time (years)",
-  ylab = "",
+  ylab = "Freight rate (daily)",
   main = paste(
     "Critical freight rate curves for American-style T/C-POP",
     "with lockup period and extension options",
@@ -482,21 +561,11 @@ plot(
   yaxt = "n"
 )
 
-mtext(
-  "Freight rate (daily)",
-  side = 2,
-  line = 3.5
-)
 
-
-# Subtle grid aligned with axis ticks
-abline(
-  v = 0:8,
-  h = seq(
-    -12000,
-    -5000,
-    by = 1000
-  ),
+# Subtle grid behind everything
+grid(
+  nx = 8,
+  ny = NULL,
   lty = 1,
   lwd = 0.5,
   col = "grey90"
@@ -558,9 +627,23 @@ abline(
 )
 
 
+# # ------------------------------------------------------------
+# # Lower boundary of the freight-rate grid
+# # ------------------------------------------------------------
+
+# abline(
+#   h = case_2_with_extension$x_min,
+#   lty = 2,
+#   lwd = 1.2,
+#   col = "black"
+# )
+
+
 box()
 
+
 dev.off()
+
 
 
 # ============================================================
@@ -658,38 +741,23 @@ beep(sound = 4)
 # ============================================================
 
 # Extension stopping points
-stop_strike_idx <- which(
+stop_idx <- which(
   !is.na(case_2_with_extension_strike$stop_boundary)
 )
 
-stop_times_strike <- case_2_with_extension_strike$time_grid[
-  stop_strike_idx
+stop_times <- case_2_with_extension_strike$time_grid[
+  stop_idx
 ]
 
-stop_values_strike <- case_2_with_extension_strike$stop_boundary[
+stop_values <- case_2_with_extension_strike$stop_boundary[
   stop_idx
 ]
 
 
-# pdf(
-#   "figures/critical_freight_rate_extension_options_strike.pdf",
-#   width = 8,
-#   height = 7
-# )
-
 pdf(
   "figures/critical_freight_rate_extension_options_strike.pdf",
-  width = 9,
-  height = 5.5
-)
-
-par(
-  mar = c(
-    4.5,  # bottom
-    6.0,  # left
-    3.5,  # top
-    1.5   # right
-  )
+  width = 8,
+  height = 7
 )
 
 
@@ -699,7 +767,7 @@ plot(
   xlim = c(0, 8),
   ylim = c(0, 16000),
   xlab = "Time (years)",
-  ylab = "",
+  ylab = "Freight rate (daily)",
   main = paste(
     "Critical freight rate curves for American-style T/C-POP",
     "with lockup period and extension options",
@@ -709,30 +777,11 @@ plot(
   yaxt = "n"
 )
 
-mtext(
-  "Freight rate (daily)",
-  side = 2,
-  line = 3.5
-)
 
-
-# # Subtle grid behind everything
-# grid(
-#   nx = 8,
-#   ny = 7,
-#   lty = 1,
-#   lwd = 0.5,
-#   col = "grey90"
-# )
-
-# Subtle grid aligned with axis ticks
-abline(
-  v = 0:8,
-  h = seq(
-    0,
-    16000,
-    by = 2000
-  ),
+# Subtle grid behind everything
+grid(
+  nx = 8,
+  ny = 7,
   lty = 1,
   lwd = 0.5,
   col = "grey90"
@@ -797,8 +846,8 @@ abline(
 # ------------------------------------------------------------
 
 points(
-  stop_times_strike,
-  stop_values_strike,
+  stop_times,
+  stop_values,
   pch = 16,
   cex = 1.0
 )
@@ -806,10 +855,10 @@ points(
 
 # Vertical dotted lines down from stopping points
 segments(
-  x0 = stop_times_strike,
+  x0 = stop_times,
   y0 = 0,
-  x1 = stop_times_strike,
-  y1 = stop_values_strike,
+  x1 = stop_times,
+  y1 = stop_values,
   lty = 3,
   lwd = 1
 )
@@ -817,13 +866,13 @@ segments(
 
 # Labels for stopping points
 text(
-  x = stop_times_strike,
-  y = stop_values_strike + 250,
+  x = stop_times,
+  y = stop_values + 250,
   labels = paste0(
     "(",
-    round(stop_times_strike, 0),
+    round(stop_times, 0),
     ", ",
-    round(stop_values_strike, 0),
+    round(stop_values, 0),
     ")"
   ),
   cex = 0.75
@@ -835,29 +884,29 @@ text(
 # ------------------------------------------------------------
 
 text(
-  x = 3.5,
-  y = 15200,
+  x = 3.7,
+  y = 15500,
   labels = "Exercise",
   cex = 0.8
 )
 
 text(
-  x = 3.5,
-  y = 13800,
+  x = 3.7,
+  y = 14500,
   labels = "Continue",
   cex = 0.8
 )
 
 text(
-  x = 4.1,
+  x = 4.3,
   y = 12500,
   labels = "Exercise",
   cex = 0.8
 )
 
 text(
-  x = 4.1,
-  y = 11000,
+  x = 4.3,
+  y = 10300,
   labels = "Continue",
   cex = 0.8
 )

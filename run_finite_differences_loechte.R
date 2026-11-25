@@ -265,7 +265,7 @@ names(fd_results) <- as.character(
   fixed_rates
 )
 
-beep(sound = 8)
+beep(sound = 4)
 
 
 # ============================================================
@@ -375,7 +375,7 @@ names(fd_table6_results) <- as.character(
   fixed_rates
 )
 
-beep(sound = 8)
+beep(sound = 4)
 
 
 # ============================================================

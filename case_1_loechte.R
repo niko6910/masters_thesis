@@ -145,7 +145,7 @@ european_t10_input <- list(
   strike = 24e6,
 
   # Existing contracted T/C rate
-  previously_fixed_rate = 20000
+  previously_fixed_rate = 19750
 
 )
 
@@ -238,225 +238,288 @@ print(max_abs_difference_relevant)
 
 
 # ============================================================
-# Figure 6-style plot for Bermudan Case 1
+# Figure 6: Contract values and net gains from early exercise
 # ============================================================
 
-pdf(
-  "figures/case_1_a.pdf",
-  width = 8,
-  height = 6
-)
+plot_case_1 <- function(
+  result,
+  ylim = c(-20, 70),
+  show_y_label = TRUE,
+  show_legend = TRUE
+) {
+
+  # ============================================================
+  # Extract results
+  # ============================================================
+
+  X_grid <- result$X
+
+  index_t0 <- which.min(
+    abs(result$time_grid - 0)
+  )
+
+  index_t5 <- which.min(
+    abs(result$time_grid - 5)
+  )
+
+  index_t10 <- which.min(
+    abs(result$time_grid - 10)
+  )
+
+  index_t15 <- which.min(
+    abs(result$time_grid - 15)
+  )
 
 
-{
-# Freight-rate grid
-X_grid <- case_1_result$X
+  # Contract values
+  value_t0 <- (
+    result$value_matrix[index_t0, ] / 1e6
+  )
+
+  value_t15 <- (
+    result$value_matrix[index_t15, ] / 1e6
+  )
 
 
-# ============================================================
-# Find rows corresponding to t = 0, 5, 10, and 15
-# ============================================================
+  # Net gains from early exercise
+  net_gain_t5 <- (
+    result$exercise_matrix[index_t5, ] -
+      result$continuation_matrix[index_t5, ]
+  ) / 1e6
 
-index_t0 <- which.min(
-  abs(case_1_result$time_grid - 0)
-)
-
-index_t5 <- which.min(
-  abs(case_1_result$time_grid - 5)
-)
-
-index_t10 <- which.min(
-  abs(case_1_result$time_grid - 10)
-)
-
-index_t15 <- which.min(
-  abs(case_1_result$time_grid - 15)
-)
+  net_gain_t10 <- (
+    result$exercise_matrix[index_t10, ] -
+      result$continuation_matrix[index_t10, ]
+  ) / 1e6
 
 
-# ============================================================
-# Contract value at t = 0
-# ============================================================
+  # ============================================================
+  # Plot settings
+  # ============================================================
 
-value_t0 <- (
-  case_1_result$value_matrix[
-    index_t0,
-  ] / 1e6
-)
-
-
-# ============================================================
-# Contract value at t = 15
-# ============================================================
-
-value_t15 <- (
-  case_1_result$value_matrix[
-    index_t15,
-  ] / 1e6
-)
-
-
-# ============================================================
-# Net gain from early exercise at t = 5
-# ============================================================
-#
-# Net gain =
-# immediate exercise value - continuation value
-# ============================================================
-
-net_gain_t5 <- (
-  case_1_result$exercise_matrix[
-    index_t5,
-  ] -
-    case_1_result$continuation_matrix[
-      index_t5,
-    ]
-) / 1e6
-
-
-# ============================================================
-# Net gain from early exercise at t = 10
-# ============================================================
-
-net_gain_t10 <- (
-  case_1_result$exercise_matrix[
-    index_t10,
-  ] -
-    case_1_result$continuation_matrix[
-      index_t10,
-    ]
-) / 1e6
-
-
-# ============================================================
-# Plot
-# ============================================================
-
-plot(
-  X_grid,
-  value_t15,
-  type = "l",
-  lwd = 3,
-  lty = 1,
-  col = "#8DA0CB",
-  xlab = "",
-  ylab = "",
-  main = "Contract Value Functions and Net Gains from Early Exercise",
-  xlim = c(
-    0,
-    40000
-  ),
-  ylim = c(
-    -20,
-    70
-  ),
-  xaxs = "i",
-  yaxs = "i",
-  yaxt = "n"
-)
-
-# Custom y-axis
-axis(
-  side = 2,
-  at = seq(
-    -20,
-    70,
-    by = 10
-  ),
-  las = 1
-)
-
-# t = 0 contract value
-lines(
-  X_grid,
-  value_t0,
-  lwd = 3,
-  lty = 2,
-  col = "#66C2A5"
-)
-
-# Net gain t = 5
-lines(
-  X_grid,
-  net_gain_t5,
-  lwd = 2.5,
-  lty = 3,
-  col = "#FC8D62"
-)
-
-# Net gain t = 10
-lines(
-  X_grid,
-  net_gain_t10,
-  lwd = 2.5,
-  lty = 3,
-  col = "#E78AC3"
-)
-
-# ============================================================
-# Axis labels
-# ============================================================
-
-mtext(
-  "Freight rate (USD/day)",
-  side = 1,
-  line = 2.5
-)
-
-mtext(
-  "Contract value / net gain (USD millions)",
-  side = 2,
-  line = 2.7
-)
-
-# ============================================================
-# Zero line
-# ============================================================
-
-abline(
-  h = 0,
-  lty = 1,
-  lwd = 1,
-  col = "grey75"
-)
-
-# ============================================================
-# Legend
-# ============================================================
-
-legend(
-  "topleft",
-  legend = c(
-    "Contract value at t = 15",
-    "Contract value at t = 0",
-    "Net gain from early exercise at t = 5",
-    "Net gain from early exercise at t = 10"
-  ),
-  col = c(
+  curve_cols <- c(
     "#8DA0CB",
     "#66C2A5",
     "#FC8D62",
     "#E78AC3"
-  ),
-  lty = c(
-    1,
-    2,
-    3,
-    3
-  ),
-  lwd = c(
-    3,
-    3,
-    2.5,
-    2.5
-  ),
-  bty = "n"
-)
+  )
 
+  old_par <- par(no.readonly = TRUE)
+
+  on.exit(par(old_par))
+
+  par(
+    mar = if (show_y_label) {
+      c(4.2, 5.4, 0.5, 1.8)
+    } else {
+      c(4.2, 3.3, 0.5, 1.8)
+    },
+    mgp = c(2.3, 0.7, 0),
+    cex.axis = 1.15
+  )
+
+
+  # ============================================================
+  # Empty plot
+  # ============================================================
+
+  plot(
+    NA,
+    xlim = c(0, 40000),
+    ylim = ylim,
+    xlab = "",
+    ylab = "",
+    xaxs = "i",
+    yaxs = "i",
+    xaxt = "n",
+    yaxt = "n",
+    bty = "l"
+  )
+
+
+  # ============================================================
+  # Axes
+  # ============================================================
+
+  x_ticks <- seq(
+    from = 0,
+    to = 40000,
+    by = 10000
+  )
+
+  y_ticks <- pretty(
+    ylim,
+    n = 8
+  )
+
+  y_ticks <- y_ticks[
+    y_ticks >= ylim[1] &
+      y_ticks <= ylim[2]
+  ]
+
+
+  # X-axis
+  axis(
+    side = 1,
+    at = x_ticks,
+    labels = format(
+      x_ticks,
+      big.mark = ",",
+      scientific = FALSE
+    )
+  )
+
+
+  # Y-axis ticks on both figures
+  axis(
+    side = 2,
+    at = y_ticks,
+    las = 1
+  )
+
+
+  # ============================================================
+  # Grid lines
+  # ============================================================
+
+  abline(
+    h = y_ticks,
+    col = "grey90",
+    lwd = 0.5
+  )
+
+  abline(
+    v = x_ticks,
+    col = "grey93",
+    lwd = 0.5
+  )
+
+  # Zero line
+  abline(
+    h = 0,
+    col = "grey65",
+    lwd = 1
+  )
+
+
+  # ============================================================
+  # Curves (all solid)
+  # ============================================================
+
+  # Contract value at t = 15
+  lines(
+    X_grid,
+    value_t15,
+    col = curve_cols[1],
+    lwd = 2.5,
+    lty = 1
+  )
+
+  # Contract value at t = 0
+  lines(
+    X_grid,
+    value_t0,
+    col = curve_cols[2],
+    lwd = 2.5,
+    lty = 1
+  )
+
+  # Net gain from early exercise at t = 5
+  lines(
+    X_grid,
+    net_gain_t5,
+    col = curve_cols[3],
+    lwd = 2.5,
+    lty = 1
+  )
+
+  # Net gain from early exercise at t = 10
+  lines(
+    X_grid,
+    net_gain_t10,
+    col = curve_cols[4],
+    lwd = 2.5,
+    lty = 1
+  )
+
+
+  # ============================================================
+  # Axis labels
+  # ============================================================
+
+  mtext(
+    "Freight rate (USD/day)",
+    side = 1,
+    line = 2.7,
+    cex = 1.1
+  )
+
+  if (show_y_label) {
+
+    mtext(
+      "Contract value / net gain (USD millions)",
+      side = 2,
+      line = 3.7,
+      cex = 1.1
+    )
+
+  }
+
+
+  # ============================================================
+  # Legend
+  # ============================================================
+
+  if (show_legend) {
+
+    legend(
+      "topleft",
+      legend = c(
+        "Value at t = 15",
+        "Value at t = 0",
+        "Net gain at t = 5",
+        "Net gain at t = 10"
+      ),
+      col = curve_cols,
+      lty = 1,
+      lwd = 2.5,
+      cex = 1.05,
+      bty = "n",
+      inset = 0.02
+    )
+
+  }
 
 }
 
+
+dir.create(
+  "figures",
+  showWarnings = FALSE,
+  recursive = TRUE
+)
+
+
+# ------------------------------------------------------------
+# Original strike prices
+# ------------------------------------------------------------
+
+pdf(
+  "figures/case_1_a.pdf",
+  width = 7,
+  height = 5
+)
+
+plot_case_1(
+  result = case_1_result,
+  ylim = c(-20, 70),
+  show_y_label = TRUE,
+  show_legend = TRUE
+)
+
 dev.off()
+
+
 
 
 
@@ -532,6 +595,9 @@ kink_X
 # Find intersection of t = 0 contract value with x-axis
 # ============================================================
 
+# Contract value at t = 0 (higher strikes, USD millions)
+value_t0 <- case_1_result_2$value_matrix[1L, ] / 1e6
+
 # Find where the sign changes
 crossing_index <- which(
   value_t0[-length(value_t0)] *
@@ -551,234 +617,25 @@ x_intersection <- x1 - y1 * (x2 - x1) / (y2 - y1)
 x_intersection
 
 
-# ============================================================
-# Figure 6-style plot for Bermudan Case 1
-# ============================================================
+# ------------------------------------------------------------
+# Higher strike prices (no legend, no y-label)
+# ------------------------------------------------------------
 
 pdf(
   "figures/case_1_b.pdf",
-  width = 8,
-  height = 6
+  width = 7,
+  height = 5
 )
 
-
-{
-# Freight-rate grid
-X_grid <- case_1_result_2$X
-
-
-# ============================================================
-# Find rows corresponding to t = 0, 5, 10, and 15
-# ============================================================
-
-index_t0 <- which.min(
-  abs(case_1_result_2$time_grid - 0)
+plot_case_1(
+  result = case_1_result_2,
+  ylim = c(-10, 20),
+  show_y_label = FALSE,
+  show_legend = FALSE
 )
-
-index_t5 <- which.min(
-  abs(case_1_result_2$time_grid - 5)
-)
-
-index_t10 <- which.min(
-  abs(case_1_result_2$time_grid - 10)
-)
-
-index_t15 <- which.min(
-  abs(case_1_result_2$time_grid - 15)
-)
-
-
-# ============================================================
-# Contract value at t = 0
-# ============================================================
-
-value_t0 <- (
-  case_1_result_2$value_matrix[
-    index_t0,
-  ] / 1e6
-)
-
-
-# ============================================================
-# Contract value at t = 15
-# ============================================================
-
-value_t15 <- (
-  case_1_result_2$value_matrix[
-    index_t15,
-  ] / 1e6
-)
-
-
-# ============================================================
-# Net gain from early exercise at t = 5
-# ============================================================
-#
-# Net gain =
-# immediate exercise value - continuation value
-# ============================================================
-
-net_gain_t5 <- (
-  case_1_result_2$exercise_matrix[
-    index_t5,
-  ] -
-    case_1_result_2$continuation_matrix[
-      index_t5,
-    ]
-) / 1e6
-
-
-# ============================================================
-# Net gain from early exercise at t = 10
-# ============================================================
-
-net_gain_t10 <- (
-  case_1_result_2$exercise_matrix[
-    index_t10,
-  ] -
-    case_1_result_2$continuation_matrix[
-      index_t10,
-    ]
-) / 1e6
-
-
-# ============================================================
-# Plot
-# ============================================================
-
-plot(
-  X_grid,
-  value_t15,
-  type = "l",
-  lwd = 3,
-  lty = 1,
-  col = "#8DA0CB",
-  xlab = "",
-  ylab = "",
-  main = "Contract Value Functions and Net Gains from Early Exercise",
-  xlim = c(
-    0,
-    40000
-  ),
-  ylim = c(
-    -10,
-    20
-  ),
-  xaxs = "i",
-  yaxs = "i",
-  yaxt = "n"
-)
-
-# Custom y-axis
-axis(
-  side = 2,
-  at = seq(
-    -10,
-    20,
-    by = 5
-  ),
-  las = 1
-)
-
-grid(
-  nx = NULL,
-  ny = NULL,
-  lty = 1,
-  lwd = 0.5,
-  col = "grey90"
-)
-
-# t = 0 contract value
-lines(
-  X_grid,
-  value_t0,
-  lwd = 2,
-  lty = 1,
-  col = "#66C2A5"
-)
-
-# Net gain t = 5
-lines(
-  X_grid,
-  net_gain_t5,
-  lwd = 2,
-  lty = 5,
-  col = "#FC8D62"
-)
-
-# Net gain t = 10
-lines(
-  X_grid,
-  net_gain_t10,
-  lwd = 2,
-  lty = 5,
-  col = "#E78AC3"
-)
-
-# ============================================================
-# Axis labels
-# ============================================================
-
-mtext(
-  "Freight rate (USD/day)",
-  side = 1,
-  line = 2.5
-)
-
-mtext(
-  "Contract value / net gain (USD millions)",
-  side = 2,
-  line = 2.7
-)
-
-# ============================================================
-# Zero line
-# ============================================================
-
-abline(
-  h = 0,
-  lty = 1,
-  lwd = 1,
-  col = "grey75"
-)
-
-# ============================================================
-# Legend
-# ============================================================
-
-legend(
-  "topleft",
-  legend = c(
-    "Contract value at t = 15",
-    "Contract value at t = 0",
-    "Net gain from early exercise at t = 5",
-    "Net gain from early exercise at t = 10"
-  ),
-  col = c(
-    "#8DA0CB",
-    "#66C2A5",
-    "#FC8D62",
-    "#E78AC3"
-  ),
-  lty = c(
-    1,
-    1,
-    5,
-    5 
-  ),
-  lwd = c(
-    3,
-    3,
-    2,
-    2
-  ),
-  bty = "n"
-)
-
-
-}
 
 dev.off()
+
 
 
 
