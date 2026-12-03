@@ -1,650 +1,26 @@
 # ============================================================
 # Case 2 from Løchte & De Giovanni under geometric mean reversion
-# American T/C-POP with and without extension/exit opportunities
-#
-# Outputs:
-#   1. figures/case_2_geometric_original.pdf
-#   2. figures/case_2_geometric_higher_strikes.pdf
-#   3. Four Table 8 valuation matrices (USD millions)
-#   4. Four corresponding CSV files in tables/
-#   5. Two optional extension-value tables
-#
-# Use this script in the same project folder as:
-#   geometric_functions.R
-#   finite_differences_functions_geometric.R
-#   geometric_ship_cn.R
+# Same structure as case_2_loechte_v3.R (arithmetic OU)
 # ============================================================
 
 source("geometric_functions.R")
 source("finite_differences_functions_geometric.R")
 
-
-# ============================================================
-# Model parameters: match stationary freight-rate moments
-# ============================================================
-
-kappa_ou <- 0.05
-theta_ou <- 9000
-sigma_ou <- 3000
-
-matched <- match_geometric_parameters(
-  kappa = kappa_ou,
-  theta_star = theta_ou,
-  sigma = sigma_ou
-)
-
-model_par_g <- c(
-  list(
-    r = 0.05,
-    scrap_value = 1e6,
-    alpha = 0.5
-  ),
-  matched
-)
-
-cat("\nCase 2: Matched GMR model parameters\n")
-print(model_par_g)
+library(beepr)
 
 
 # ============================================================
-# Numerical settings
+# Plotting function: critical freight-rate curves for Case 2
+# (same function as in case_2_loechte_v3.R)
 # ============================================================
 
-I <- 2880L
-J <- 10000L
-I_ship <- 1200L
-
-# Fixed bounds keep the numerical grid identical across scenarios.
-X_min <- 1
-X_max <- 300000
-
-# These inputs are aligned exactly with the annual exercise/exit dates.
-stopifnot(I %% 8L == 0L)
-
-
-# ============================================================
-# Contract specifications
-# ============================================================
-
-case_2_input <- list(
-  spot_rate_0 = 9000,
-  time = 0,
-  maturity = 8,
-  remaining_ship_life = 25,
-  exercise_start_time = 3,
-  extension_times = c(5, 6, 7)
-)
-
-
-# ============================================================
-# Contracted daily T/C rates, USD/day
-# ============================================================
-
-tc_rate_func <- function(t) {
-
-  if (t < 2) {
-    return(15000)
-  } else if (t < 3) {
-    return(11000)
-  } else if (t < 5) {
-    return(10000)
-  } else if (t < 6) {
-    return(13000)
-  } else if (t < 7) {
-    return(13500)
-  } else {
-    return(14000)
-  }
-}
-
-
-# ============================================================
-# Strike functions: original and higher strikes
-# ============================================================
-
-strike_times <- 3:8
-
-strike_jpy <- c(
-  2.70, 2.57, 2.44, 2.31, 2.18, 2.05
-) * 1e9
-
-strike_displacement_jpy <- 1.7e9
-
-make_case_2_strike_func <- function(usd_jpy, displaced = FALSE) {
-
-  if (length(usd_jpy) != 1L || !is.finite(usd_jpy) || usd_jpy <= 0) {
-    stop("usd_jpy must be a positive, finite exchange rate.")
-  }
-
-  strike_jpy_use <- if (displaced) {
-    strike_jpy + strike_displacement_jpy
-  } else {
-    strike_jpy
-  }
-
-  strike_usd <- strike_jpy_use / usd_jpy
-
-  K_3 <- strike_usd[1L]
-  K_8 <- strike_usd[length(strike_usd)]
-
-  function(t) {
-    K_3 + (K_8 - K_3) * (t - 3) / (8 - 3)
-  }
-}
-
-
-# ============================================================
-# Table 8 settings
-# ============================================================
-
-table_8_spot_rates <- c(
-  2500, 5000, 7500, 10000,
-  12500, 15000, 17500, 20000
-)
-
-table_8_exchange_rates <- c(100, 110, 120)
-
-# Figure 9-style exercise boundary plots use USD/JPY = 110.
-figure_exchange_rate <- 110
-
-stopifnot(figure_exchange_rate %in% table_8_exchange_rates)
-stopifnot(all(table_8_spot_rates > X_min))
-stopifnot(all(table_8_spot_rates < X_max))
-
-
-# ============================================================
-# Allocate four Table 8 matrices (USD millions)
-# ============================================================
-
-empty_table_8 <- function() {
-  matrix(
-    NA_real_,
-    nrow = length(table_8_spot_rates),
-    ncol = length(table_8_exchange_rates),
-    dimnames = list(
-      as.character(table_8_spot_rates),
-      as.character(table_8_exchange_rates)
-    )
-  )
-}
-
-table_8_actual_with_extension_g <- empty_table_8()
-table_8_actual_without_extension_g <- empty_table_8()
-table_8_displaced_with_extension_g <- empty_table_8()
-table_8_displaced_without_extension_g <- empty_table_8()
-
-
-# ============================================================
-# Run one case, extract time-0 values and boundary information
-# ============================================================
-
-run_case_2_g <- function(strike_func, with_extension = TRUE) {
-
-  input_case <- case_2_input
-
-  if (!with_extension) {
-    input_case$extension_times <- NULL
-  }
-
-  result <- finite_difference_tc_pop_g(
-    tc_rate_func = tc_rate_func,
-    strike_func = strike_func,
-    table_input = input_case,
-    model_par = model_par_g,
-    option_type = "American",
-    I = I,
-    J = J,
-    I_ship = I_ship,
-    X_min_override = X_min,
-    X_max_override = X_max
-  )
-
-  if (
-    min(table_8_spot_rates) <= min(result$X) ||
-    max(table_8_spot_rates) >= max(result$X)
-  ) {
-    stop("The FD freight-rate grid does not cover all Table 8 spot rates.")
-  }
-
-  # Time-0 values must be interpolated on the logarithmic Y-grid.
-  table_values <- stats::approx(
-    x = result$Y,
-    y = result$value_matrix[1L, ],
-    xout = log(table_8_spot_rates)
-  )$y / 1e6
-
-  if (any(!is.finite(table_values))) {
-    stop("Non-finite Table 8 values. Inspect the finite-difference run.")
-  }
-
-  # Retain only small objects needed for tables and plots.
-  output <- list(
-    values = table_values,
-    value_at_spot = result$value_at_spot / 1e6,
-    time_grid = result$time_grid,
-    exercise_boundary = result$exercise_boundary,
-    stop_boundary = result$stop_boundary,
-    x_min = result$x_min,
-    x_max = result$x_max
-  )
-
-  rm(result)
-  gc(verbose = FALSE)
-
-  output
-}
-
-
-# ============================================================
-# Run each Table 8 scenario at each exchange rate
-# 3 exchange rates x 4 specifications = 12 FD runs total
-# Figures reuse USD/JPY = 110 results; no extra FD runs.
-# ============================================================
-
-figure_data_actual_g <- NULL
-figure_data_displaced_g <- NULL
-
-for (j in seq_along(table_8_exchange_rates)) {
-
-  usd_jpy <- table_8_exchange_rates[j]
-
-  cat("\n============================================================\n")
-  cat("Case 2 GMR | USD/JPY =", usd_jpy, "\n")
-  cat("============================================================\n")
-
-  actual_strike_func <- make_case_2_strike_func(
-    usd_jpy = usd_jpy,
-    displaced = FALSE
-  )
-
-  displaced_strike_func <- make_case_2_strike_func(
-    usd_jpy = usd_jpy,
-    displaced = TRUE
-  )
-
-  # ----------------------------------------------------------
-  # 1. Original strikes WITH extension options
-  # ----------------------------------------------------------
-
-  cat("Original strikes, WITH extensions\n")
-
-  actual_with <- run_case_2_g(
-    strike_func = actual_strike_func,
-    with_extension = TRUE
-  )
-
-  table_8_actual_with_extension_g[, j] <- actual_with$values
-
-  # ----------------------------------------------------------
-  # 2. Original strikes WITHOUT extension options
-  # ----------------------------------------------------------
-
-  cat("Original strikes, WITHOUT extensions\n")
-
-  actual_without <- run_case_2_g(
-    strike_func = actual_strike_func,
-    with_extension = FALSE
-  )
-
-  table_8_actual_without_extension_g[, j] <- actual_without$values
-
-  # ----------------------------------------------------------
-  # 3. Higher strikes WITH extension options
-  # ----------------------------------------------------------
-
-  cat("Higher strikes, WITH extensions\n")
-
-  displaced_with <- run_case_2_g(
-    strike_func = displaced_strike_func,
-    with_extension = TRUE
-  )
-
-  table_8_displaced_with_extension_g[, j] <- displaced_with$values
-
-  # ----------------------------------------------------------
-  # 4. Higher strikes WITHOUT extension options
-  # ----------------------------------------------------------
-
-  cat("Higher strikes, WITHOUT extensions\n")
-
-  displaced_without <- run_case_2_g(
-    strike_func = displaced_strike_func,
-    with_extension = FALSE
-  )
-
-  table_8_displaced_without_extension_g[, j] <- displaced_without$values
-
-  # ----------------------------------------------------------
-  # Retain the boundary curves for the two figures (USD/JPY=110)
-  # ----------------------------------------------------------
-
-  if (usd_jpy == figure_exchange_rate) {
-
-    figure_data_actual_g <- list(
-      with_extension = actual_with,
-      without_extension = actual_without
-    )
-
-    figure_data_displaced_g <- list(
-      with_extension = displaced_with,
-      without_extension = displaced_without
-    )
-  }
-
-  rm(
-    actual_with,
-    actual_without,
-    displaced_with,
-    displaced_without
-  )
-
-  gc(verbose = FALSE)
-}
-
-
-# ============================================================
-# Table 8: Extension-option value (WITH minus WITHOUT)
-# ============================================================
-
-table_8_extension_premium_actual_g <- (
-  table_8_actual_with_extension_g -
-    table_8_actual_without_extension_g
-)
-
-table_8_extension_premium_displaced_g <- (
-  table_8_displaced_with_extension_g -
-    table_8_displaced_without_extension_g
-)
-
-# Allow small numerical differences, but flag material violations
-# of the principle that an extra option cannot reduce value.
-if (min(
-  table_8_extension_premium_actual_g,
-  table_8_extension_premium_displaced_g
-) < -0.01) {
-  warning("Extension options appear to reduce value materially. Check results.")
-}
-
-
-# ============================================================
-# Print Table 8 results (USD millions)
-# ============================================================
-
-cat("\nTABLE 8 - Original strikes, WITH extension options (USDm)\n")
-print(round(table_8_actual_with_extension_g, 3))
-
-cat("\nTABLE 8 - Original strikes, WITHOUT extension options (USDm)\n")
-print(round(table_8_actual_without_extension_g, 3))
-
-cat("\nTABLE 8 - Higher strikes, WITH extension options (USDm)\n")
-print(round(table_8_displaced_with_extension_g, 3))
-
-cat("\nTABLE 8 - Higher strikes, WITHOUT extension options (USDm)\n")
-print(round(table_8_displaced_without_extension_g, 3))
-
-cat("\nExtension-option value - Original strikes (USDm)\n")
-print(round(table_8_extension_premium_actual_g, 3))
-
-cat("\nExtension-option value - Higher strikes (USDm)\n")
-print(round(table_8_extension_premium_displaced_g, 3))
-
-
-table_8_results_g <- list(
-  actual_with_extension = table_8_actual_with_extension_g,
-  actual_without_extension = table_8_actual_without_extension_g,
-  displaced_with_extension = table_8_displaced_with_extension_g,
-  displaced_without_extension = table_8_displaced_without_extension_g,
-  extension_premium_actual = table_8_extension_premium_actual_g,
-  extension_premium_displaced = table_8_extension_premium_displaced_g
-)
-
-
-# ============================================================
-# Save Table 8 matrices as CSV files
-# ============================================================
-
-dir.create("tables", showWarnings = FALSE, recursive = TRUE)
-
-for (table_name in names(table_8_results_g)) {
-
-  write.csv(
-    x = round(table_8_results_g[[table_name]], 6),
-    file = file.path("tables", paste0("case_2_g_", table_name, ".csv")),
-    row.names = TRUE
-  )
-}
-
-
-# # ============================================================
-# # Plotting helper: Case 2 exercise and extension boundaries
-# # ============================================================
-
-# plot_case_2_geometric <- function(
-#     with_extension,
-#     without_extension,
-#     y_limits = NULL,
-#     show_y_label = TRUE,
-#     show_legend = TRUE
-# ) {
-
-#   times <- with_extension$time_grid
-
-#   if (!isTRUE(all.equal(times, without_extension$time_grid))) {
-#     stop("The two results must share the same time grid.")
-#   }
-
-#   upper_curve <- with_extension$exercise_boundary
-#   lower_curve <- without_extension$exercise_boundary
-
-#   stop_indices <- which(is.finite(with_extension$stop_boundary))
-#   stop_times <- times[stop_indices]
-#   stop_values <- with_extension$stop_boundary[stop_indices]
-
-#   if (is.null(y_limits)) {
-#     visible_values <- c(
-#       upper_curve,
-#       lower_curve,
-#       stop_values
-#     )
-#     visible_values <- visible_values[is.finite(visible_values)]
-
-#     if (!length(visible_values)) {
-#       stop("No finite exercise or stop boundaries available for plotting.")
-#     }
-
-#     # Include zero and provide some room above the highest boundary.
-#     y_max <- max(visible_values)
-#     y_limits <- c(0, max(1000, y_max * 1.12))
-#   }
-
-#   if (any(!is.finite(y_limits)) || diff(y_limits) <= 0) {
-#     stop("Invalid y_limits.")
-#   }
-
-#   curve_cols <- c(
-#     "#8DA0CB",
-#     "#FC8D62"
-#   )
-
-#   old_par <- par(no.readonly = TRUE)
-#   on.exit(par(old_par))
-
-#   par(
-#     mar = if (show_y_label) {
-#       c(4.2, 5.4, 0.5, 2.0)
-#     } else {
-#       c(4.2, 3.3, 0.5, 2.0)
-#     },
-#     mgp = c(2.3, 0.7, 0),
-#     cex.axis = 1.1
-#   )
-
-#   plot(
-#     NA,
-#     xlim = c(0, 8),
-#     ylim = y_limits,
-#     xlab = "",
-#     ylab = "",
-#     xaxs = "i",
-#     yaxs = "i",
-#     xaxt = "n",
-#     yaxt = "n",
-#     bty = "l"
-#   )
-
-#   x_ticks <- 0:8
-#   y_ticks <- pretty(y_limits, n = 8)
-#   y_ticks <- y_ticks[y_ticks >= y_limits[1] & y_ticks <= y_limits[2]]
-
-#   axis(side = 1, at = x_ticks)
-
-#   axis(
-#     side = 2,
-#     at = y_ticks,
-#     labels = format(y_ticks, big.mark = ",", scientific = FALSE),
-#     las = 1
-#   )
-
-#   abline(h = y_ticks, col = "grey90", lwd = 0.5)
-#   abline(v = x_ticks, col = "grey93", lwd = 0.5)
-
-#   # Purchase-option exercise begins at t=3.
-#   abline(v = 3, col = "grey65", lty = 2, lwd = 1)
-
-#   lines(
-#     x = times,
-#     y = upper_curve,
-#     col = curve_cols[1],
-#     lwd = 2.5
-#   )
-
-#   lines(
-#     x = times,
-#     y = lower_curve,
-#     col = curve_cols[2],
-#     lty = 2,
-#     lwd = 2.5
-#   )
-
-#   # Stopping boundaries only exist at extension opportunities.
-#   # A missing boundary is not plotted as zero.
-#   if (length(stop_times)) {
-
-#     points(
-#       x = stop_times,
-#       y = stop_values,
-#       pch = 16,
-#       cex = 0.9
-#     )
-
-#     segments(
-#       x0 = stop_times,
-#       y0 = y_limits[1],
-#       x1 = stop_times,
-#       y1 = stop_values,
-#       col = "grey55",
-#       lty = 3
-#     )
-
-#     text(
-#       x = stop_times,
-#       y = stop_values,
-#       labels = format(round(stop_values), big.mark = ","),
-#       pos = 3,
-#       cex = 0.8,
-#       xpd = FALSE
-#     )
-#   }
-
-#   mtext(
-#     "Time (years)",
-#     side = 1,
-#     line = 2.7,
-#     cex = 1.1
-#   )
-
-#   if (show_y_label) {
-#     mtext(
-#       "Critical freight rate (USD/day)",
-#       side = 2,
-#       line = 3.8,
-#       cex = 1.1
-#     )
-#   }
-
-#   if (show_legend) {
-#     legend(
-#       "topright",
-#       legend = c(
-#         "With extension options",
-#         "Without extension options",
-#         "Stopping boundary (extensions)"
-#       ),
-#       col = c(curve_cols, "black"),
-#       lty = c(1, 2, 0),
-#       pch = c(NA, NA, 16),
-#       lwd = c(2.5, 2.5, NA),
-#       bty = "n",
-#       cex = 0.95,
-#       inset = 0.02
-#     )
-#   }
-# }
-
-
-# # ============================================================
-# # Save the two Figure 9-style plots
-# # ============================================================
-
-# dir.create("figures", showWarnings = FALSE, recursive = TRUE)
-
-# if (is.null(figure_data_actual_g) || is.null(figure_data_displaced_g)) {
-#   stop("No USD/JPY=110 results were retained for plotting.")
-# }
-
-# pdf(
-#   "figures/case_2_geometric_original.pdf",
-#   width = 8,
-#   height = 5.5
-# )
-
-# plot_case_2_geometric(
-#   with_extension = figure_data_actual_g$with_extension,
-#   without_extension = figure_data_actual_g$without_extension,
-#   show_y_label = TRUE,
-#   show_legend = TRUE
-# )
-
-# dev.off()
-
-
-# pdf(
-#   "figures/case_2_geometric_higher_strikes.pdf",
-#   width = 8,
-#   height = 5.5
-# )
-
-# plot_case_2_geometric(
-#   with_extension = figure_data_displaced_g$with_extension,
-#   without_extension = figure_data_displaced_g$without_extension,
-#   show_y_label = TRUE,
-#   show_legend = TRUE
-# )
-
-# dev.off()
-
-
-
-# ============================================================
-# Figure 9: Critical freight-rate curves under GMR
-# ============================================================
-
-plot_case_2_geometric <- function(
+plot_case_2_boundaries <- function(
   with_extension,
   without_extension,
   ylim = c(0, 4000),
   show_y_label = TRUE,
-  show_legend = TRUE
+  show_legend = TRUE,
+  legend_position = "bottomleft"
 ) {
 
   # ============================================================
@@ -681,24 +57,15 @@ plot_case_2_geometric <- function(
 
   on.exit(par(old_par))
 
-  # par(
-  #   mar = if (show_y_label) {
-  #     c(4.2, 5.4, 0.5, 2.0)
-  #   } else {
-  #     c(4.2, 3.3, 0.5, 2.0)
-  #   },
-  #   mgp = c(2.3, 0.7, 0),
-  #   cex.axis = 1.15
-  # )
   par(
-  mar = if (show_y_label) {
-    c(4.2, 5.4, 0.5, 2.0)
-  } else {
-    c(4.2, 4.6, 0.5, 2.0)
-  },
-  mgp = c(2.3, 0.7, 0),
-  cex.axis = 1.15
-)
+    mar = if (show_y_label) {
+      c(5.0, 6.6, 0.8, 2.0)
+    } else {
+      c(5.0, 5.4, 0.8, 2.0)
+    },
+    mgp = c(2.3, 0.8, 0),
+    cex.axis = 1.4
+  )
 
 
   # ============================================================
@@ -791,23 +158,6 @@ plot_case_2_geometric <- function(
     lty = 1
   )
 
-  # # ============================================================
-  # # Mark exercise boundaries exactly at extension dates
-  # # ============================================================
-
-  # exercise_at_extensions <- with_extension$exercise_boundary[
-  #   stop_idx
-  # ]
-
-  # points(
-  #   stop_times,
-  #   exercise_at_extensions,
-  #   pch = 1,
-  #   cex = 1.1,
-  #   lwd = 1.5,
-  #   col = curve_cols[2]
-  # )
-
 
   # ============================================================
   # Exercise boundary WITHOUT extension options
@@ -823,40 +173,17 @@ plot_case_2_geometric <- function(
 
 
   # ============================================================
-  # Stopping boundaries at t = 5, 6, 7
+  # Stopping boundaries at t = 5, 6, 7 (points only, no text)
   # ============================================================
 
   if (length(stop_times) > 0) {
-
-    segments(
-      x0 = stop_times,
-      y0 = 0,
-      x1 = stop_times,
-      y1 = stop_values,
-      col = "grey60",
-      lty = 3,
-      lwd = 1
-    )
 
     points(
       stop_times,
       stop_values,
       pch = 16,
-      cex = 0.9,
+      cex = 1.2,
       col = "black"
-    )
-
-    text(
-      x = stop_times,
-      y = stop_values,
-      labels = format(
-        round(stop_values),
-        big.mark = ",",
-        scientific = FALSE
-      ),
-      pos = 3,
-      offset = 0.6,
-      cex = 0.85
     )
 
   }
@@ -869,8 +196,8 @@ plot_case_2_geometric <- function(
   mtext(
     "Time (years)",
     side = 1,
-    line = 2.7,
-    cex = 1.1
+    line = 3.2,
+    cex = 1.35
   )
 
   if (show_y_label) {
@@ -878,8 +205,8 @@ plot_case_2_geometric <- function(
     mtext(
       "Critical freight rate (USD/day)",
       side = 2,
-      line = 3.7,
-      cex = 1.1
+      line = 4.8,
+      cex = 1.35
     )
 
   }
@@ -892,7 +219,7 @@ plot_case_2_geometric <- function(
   if (show_legend) {
 
     legend(
-      "topleft",
+      legend_position,
       legend = c(
         "With extension options",
         "Without extension options",
@@ -905,7 +232,8 @@ plot_case_2_geometric <- function(
       lty = c(1, 2, 0),
       pch = c(NA, NA, 16),
       lwd = c(2.5, 2.5, 0),
-      cex = 0.95,
+      pt.cex = 1.2,
+      cex = 1.25,
       bty = "n",
       inset = 0.02
     )
@@ -915,20 +243,216 @@ plot_case_2_geometric <- function(
 }
 
 
-# ============================================================
-# Save figures
-# ============================================================
 
-dir.create(
-  "figures",
-  showWarnings = FALSE,
-  recursive = TRUE
+
+case_2_input <- list(
+
+  spot_rate_0 = 9000,
+
+  time = 0,
+
+  maturity = 8,
+
+  remaining_ship_life = 25,
+
+  exercise_start_time = 3,
+
+  extension_times = c(
+  5,
+  6,
+  7
+  )
 )
 
 
-# ------------------------------------------------------------
-# Original strike prices
-# ------------------------------------------------------------
+# ============================================================
+# Model parameters: GMR matched to the OU long-run moments
+# (OU: theta* = 9,000, kappa = 0.05, sigma = 3,000)
+# ============================================================
+
+matched <- match_geometric_parameters(
+
+  kappa = 0.05,
+
+  theta_star = 9000,
+
+  sigma = 3000
+
+)
+
+model_par_g <- list(
+
+  # Constant risk-free interest rate
+  r = 0.05,
+
+  # Speed of mean reversion (same as under OU)
+  kappa_hat = matched$kappa_hat,
+
+  # Long-run level of the logarithmic freight rate
+  theta_hat_star = matched$theta_hat_star,
+
+  # Volatility of the logarithmic freight rate
+  sigma_hat = matched$sigma_hat,
+
+  # Scrap value of the ship
+  scrap_value = 1e6,
+
+  # Crank-Nicolson weight
+  alpha = 0.5
+
+)
+
+model_par_g$sigma_hat    
+model_par_g$theta_hat_star  
+
+ship_value_g_func(X = case_2_input$spot_rate_0,
+                  time = case_2_input$time,
+                  scrap_time = case_2_input$remaining_ship_life,
+                  model_par = model_par_g)
+
+
+
+tc_rate_func <- function(t) {
+
+  if (t < 1) {
+
+    15000
+
+  } else if (t < 2) {
+
+    15000
+
+  } else if (t < 3) {
+
+    11000
+
+  } else if (t < 4) {
+
+    10000
+
+  } else if (t < 5) {
+
+    10000
+
+  } else if (t < 6) {
+
+    13000
+
+  } else if (t < 7) {
+
+    13500
+
+  } else {
+
+    14000
+
+  }
+
+}
+
+
+strike_times <- 3:8
+
+strike_jpy <- c(
+  2.70,
+  2.57,
+  2.44,
+  2.31,
+  2.18,
+  2.05
+) * 1e9
+
+
+usd_jpy <- 110
+
+strike_usd <- strike_jpy / usd_jpy
+
+
+strike_func <- function(t) {
+
+  K_3 <- strike_usd[1]
+
+  K_8 <- strike_usd[6]
+
+  K_3 +
+    (K_8 - K_3) *
+    ((t - 3) / (8 - 3))
+
+}
+
+strike_func(3) / 1e6
+strike_func(8) / 1e6
+
+
+
+
+# ============================================================
+# Case 2 WITH extension options
+# ============================================================
+
+case_2_with_extension_input <- case_2_input
+
+case_2_with_extension <- finite_difference_tc_pop_g(
+
+  tc_rate_func = tc_rate_func,
+
+  strike_func = strike_func,
+
+  table_input = case_2_with_extension_input,
+
+  model_par = model_par_g,
+
+  option_type = "American",
+
+  I = 2880L,
+
+  J = 10000L,
+
+  I_ship = 1200L,
+
+  tail_prob = 0.00001
+)
+
+
+# ============================================================
+# Case 2 WITHOUT extension options
+# ============================================================
+
+case_2_without_extension_input <- case_2_input
+
+case_2_without_extension_input$extension_times <- NULL
+
+case_2_without_extension <- finite_difference_tc_pop_g(
+
+  tc_rate_func = tc_rate_func,
+
+  strike_func = strike_func,
+
+  table_input = case_2_without_extension_input,
+
+  model_par = model_par_g,
+
+  option_type = "American",
+
+  I = 2880L,
+
+  J = 10000L,
+
+  I_ship = 1200L,
+
+  tail_prob = 0.00001
+)
+
+beep(sound = 4)
+
+case_2_with_extension$x_min
+case_2_with_extension$x_max
+
+
+# ============================================================
+# Recreate Figure 9 under GMR
+# (same y-axis as the OU figure, so the two can be compared)
+# ============================================================
 
 pdf(
   "figures/case_2_geometric_original.pdf",
@@ -936,20 +460,103 @@ pdf(
   height = 5
 )
 
-plot_case_2_geometric(
-  with_extension = figure_data_actual_g$with_extension,
-  without_extension = figure_data_actual_g$without_extension,
-  ylim = c(0, 4200),
+plot_case_2_boundaries(
+  with_extension = case_2_with_extension,
+  without_extension = case_2_without_extension,
+  ylim = c(0, 7000),
   show_y_label = TRUE,
-  show_legend = TRUE
+  show_legend = FALSE
 )
 
 dev.off()
 
 
-# ------------------------------------------------------------
-# Higher strike prices
-# ------------------------------------------------------------
+
+
+# ============================================================
+# Case 2 with higher strikes
+# ============================================================
+
+new_strike_jpy <- strike_jpy + 1.7e9
+
+new_strike_usd <- new_strike_jpy / usd_jpy
+
+
+new_strike_func <- function(t) {
+
+  K_3 <- new_strike_usd[1]
+
+  K_8 <- new_strike_usd[6]
+
+  K_3 +
+    (K_8 - K_3) *
+    ((t - 3) / (8 - 3))
+
+}
+
+
+# ============================================================
+# Case 2 WITH extension options
+# ============================================================
+
+case_2_with_extension_input_strike <- case_2_input
+
+case_2_with_extension_strike <- finite_difference_tc_pop_g(
+
+  tc_rate_func = tc_rate_func,
+
+  strike_func = new_strike_func,
+
+  table_input = case_2_with_extension_input_strike,
+
+  model_par = model_par_g,
+
+  option_type = "American",
+
+  I = 2880L,
+
+  J = 10000L,
+
+  I_ship = 1200L,
+
+  tail_prob = 0.00001
+)
+
+
+# ============================================================
+# Case 2 WITHOUT extension options
+# ============================================================
+
+case_2_without_extension_input_strike <- case_2_input
+
+case_2_without_extension_input_strike$extension_times <- NULL
+
+case_2_without_extension_strike <- finite_difference_tc_pop_g(
+
+  tc_rate_func = tc_rate_func,
+
+  strike_func = new_strike_func,
+
+  table_input = case_2_without_extension_input_strike,
+
+  model_par = model_par_g,
+
+  option_type = "American",
+
+  I = 2880L,
+
+  J = 10000L,
+
+  I_ship = 1200L,
+
+  tail_prob = 0.00001
+)
+
+beep(sound = 4)
+
+# ============================================================
+# Recreate Figure 9 under GMR (higher strikes)
+# ============================================================
 
 pdf(
   "figures/case_2_geometric_higher_strikes.pdf",
@@ -957,205 +564,269 @@ pdf(
   height = 5
 )
 
-plot_case_2_geometric(
-  with_extension = figure_data_displaced_g$with_extension,
-  without_extension = figure_data_displaced_g$without_extension,
-  ylim = c(0, 13500),
-  show_y_label = FALSE,
-  show_legend = FALSE
+plot_case_2_boundaries(
+  with_extension = case_2_with_extension_strike,
+  without_extension = case_2_without_extension_strike,
+  ylim = c(0, 16000),
+  show_y_label = TRUE,
+  show_legend = TRUE,
+  legend_position = "bottomleft"
 )
+
 
 dev.off()
 
 
+
+
 # ============================================================
-# Boundary diagnostic at extension dates (USD/JPY=110)
+# Numbers for the text: critical freight rates and stopping
+# boundaries (compare with the OU numbers in Section 10.3)
 # ============================================================
 
-boundary_summary_g <- function(figure_data) {
+boundary_at <- function(result, t) {
 
-  result <- figure_data$with_extension
-  indices <- vapply(
-    case_2_input$extension_times,
-    function(t) which.min(abs(result$time_grid - t)),
-    integer(1)
+  i <- which.min(
+    abs(result$time_grid - t)
   )
 
-  data.frame(
-    time = case_2_input$extension_times,
-    exercise_boundary = result$exercise_boundary[indices],
-    stop_boundary = result$stop_boundary[indices]
+  c(
+    exercise = result$exercise_boundary[i],
+    stop = result$stop_boundary[i]
   )
+
 }
 
-cat("\nExercise/stopping boundaries - Original strikes (USD/JPY=110)\n")
-print(boundary_summary_g(figure_data_actual_g), row.names = FALSE)
+boundary_check <- data.frame(
 
-cat("\nExercise/stopping boundaries - Higher strikes (USD/JPY=110)\n")
-print(boundary_summary_g(figure_data_displaced_g), row.names = FALSE)
+  time = c(3, 5, 6, 7, 8),
 
-cat("\nCase 2 GMR finished. Plots saved in figures/ and tables in tables/.\n")
+  purchase_with_original = sapply(c(3, 5, 6, 7, 8), function(t)
+    boundary_at(case_2_with_extension, t)["exercise"]),
 
+  purchase_without_original = sapply(c(3, 5, 6, 7, 8), function(t)
+    boundary_at(case_2_without_extension, t)["exercise"]),
 
+  stop_original = sapply(c(3, 5, 6, 7, 8), function(t)
+    boundary_at(case_2_with_extension, t)["stop"]),
 
-# # ============================================================
-# # Check exercise, continuation and stopping regions
-# # ============================================================
+  purchase_with_displaced = sapply(c(3, 5, 6, 7, 8), function(t)
+    boundary_at(case_2_with_extension_strike, t)["exercise"]),
 
-# check_case_2_regions <- function(
-#   result,
-#   extension_times = c(5, 6, 7),
-#   X_max = 16000
-# ) {
+  purchase_without_displaced = sapply(c(3, 5, 6, 7, 8), function(t)
+    boundary_at(case_2_without_extension_strike, t)["exercise"]),
 
-#   for (t in extension_times) {
+  stop_displaced = sapply(c(3, 5, 6, 7, 8), function(t)
+    boundary_at(case_2_with_extension_strike, t)["stop"])
 
-#     # ========================================================
-#     # Locate extension date
-#     # ========================================================
+)
 
-#     i <- which.min(
-#       abs(result$time_grid - t)
-#     )
+print(round(boundary_check), row.names = FALSE)
 
-#     stopifnot(
-#       abs(result$time_grid[i] - t) < 1e-9
-#     )
+# OU values for comparison (Section 10.3):
+#   t = 3 purchase: 6,436 with / 917 without (original strikes)
+#   stopping at t = 5, 6, 7: 2,359 / 2,377 / 2,395 (original strikes)
+#   t = 3 purchase: about 15,000 with / 12,500 without (displaced)
+#   stopping at t = 5, 6, 7: 6,466 / 6,682 / 6,940 (displaced)
 
 
-#     # ========================================================
-#     # Extract values
-#     # ========================================================
-
-#     X <- result$X
-
-#     E <- result$exercise_matrix[i, ]
-
-#     C <- result$continuation_matrix[i, ]
-
-#     V <- result$value_matrix[i, ]
 
 
-#     # ========================================================
-#     # Determine optimal decision at every grid point
-#     # ========================================================
+# ============================================================
+# Table 8 under GMR (USD/JPY = 110)
+# ============================================================
 
-#     decision <- rep(
-#       "Continue",
-#       length(X)
-#     )
+table_8_spot_rates <- c(
+  2500, 5000, 7500, 10000,
+  12500, 15000, 17500, 20000
+)
 
-#     # Terminate the charter without purchasing
-#     decision[C < 0 & E < 0] <- "Terminate"
+# The GMR grid is equally spaced in y = log(x), so we
+# interpolate in y
+value_at_spot <- function(result) {
 
-#     # Purchase the ship
-#     decision[E > pmax(C, 0)] <- "Purchase"
+  approx(
+    x = result$Y,
+    y = result$value_matrix[1, ],
+    xout = log(table_8_spot_rates)
+  )$y / 1e6
 
+}
 
-#     # ========================================================
-#     # Check consistency with FD results
-#     # ========================================================
+table_8_g <- data.frame(
 
-#     value_error <- max(
-#       abs(V - pmax(E, C, 0))
-#     )
+  X0 = table_8_spot_rates,
 
-#     exercise_mismatch <- sum(
-#       (decision == "Purchase") !=
-#         result$exercise_indicator[i, ]
-#     )
+  with_ext_original = value_at_spot(case_2_with_extension),
+  without_ext_original = value_at_spot(case_2_without_extension),
 
-#     # Recalculate the stopping boundary
-#     stop_nodes <- which(
-#       decision == "Terminate"
-#     )
+  with_ext_displaced = value_at_spot(case_2_with_extension_strike),
+  without_ext_displaced = value_at_spot(case_2_without_extension_strike)
 
-#     calculated_stop <- if (length(stop_nodes)) {
-#       max(X[stop_nodes])
-#     } else {
-#       NA_real_
-#     }
+)
 
+print(round(table_8_g, 3), row.names = FALSE)
 
-#     # ========================================================
-#     # Print numerical checks
-#     # ========================================================
-
-#     cat("\n============================================\n")
-#     cat("Extension date t =", t, "\n")
-#     cat("============================================\n")
-
-#     cat("Maximum value error:", value_error, "\n")
-
-#     cat("Exercise indicator mismatches:",
-#         exercise_mismatch, "\n")
-
-#     cat("Calculated stopping boundary:",
-#         calculated_stop, "\n")
-
-#     cat("Stored stopping boundary:",
-#         result$stop_boundary[i], "\n")
-
-#     cat("Stored purchase boundary:",
-#         result$exercise_boundary[i], "\n")
+# Expected (old GMR run, may differ in the third decimal):
+#   with_ext_original:     -11.201 -0.226  9.572 18.452 26.704 34.498 41.939 49.096
+#   without_ext_original:  -11.971 -0.293  9.564 18.451 26.704 34.498 41.939 49.096
+#   with_ext_displaced:    -14.546 -8.339 -1.054  6.575 14.188 21.644 28.899 35.952
+#   without_ext_displaced: -21.363 -12.279 -3.252  5.343 13.485 21.234 28.656 35.804
 
 
-#     # ========================================================
-#     # Display optimal decision regions
-#     # ========================================================
-
-#     selected <- which(
-#       X <= X_max
-#     )
-
-#     decisions_selected <- decision[selected]
-
-#     regions <- rle(decisions_selected)
-
-#     end_indices <- cumsum(
-#       regions$lengths
-#     )
-
-#     start_indices <- c(
-#       1,
-#       head(end_indices, -1) + 1
-#     )
-
-#     region_table <- data.frame(
-#       Decision = regions$values,
-#       X_from = round(X[selected[start_indices]], 0),
-#       X_to = round(X[selected[end_indices]], 0)
-#     )
-
-#     cat("\nOptimal decision regions (USD/day):\n")
-
-#     print(
-#       region_table,
-#       row.names = FALSE
-#     )
-
-#   }
-
-# }
 
 
-# # ============================================================
-# # Original strikes
-# # ============================================================
+# ============================================================
+# Check: what do the extension options add?
+#
+# (a) Full contract minus 8-year contract without exits
+#     = right to walk away (the parentheses in Table 8)
+# (b) Full contract minus 5-year contract that ends at t = 5
+#     = right to extend (Løchte's "intermediate freight rates")
+# ============================================================
 
-# cat("\nORIGINAL STRIKES\n")
+# ------------------------------------------------------------
+# 5-year contract: lock-up until t = 3, American option from
+# t = 3 to t = 5, and the charter simply ends at t = 5
+# ------------------------------------------------------------
 
-# check_case_2_regions(
-#   result = figure_data_actual_g$with_extension
-# )
+case_2_five_year_input <- case_2_input
+
+case_2_five_year_input$maturity <- 5
+
+case_2_five_year_input$extension_times <- NULL
 
 
-# # ============================================================
-# # Higher strike prices
-# # ============================================================
+case_2_five_year <- finite_difference_tc_pop_g(
+  tc_rate_func = tc_rate_func,
+  strike_func = strike_func,
+  table_input = case_2_five_year_input,
+  model_par = model_par_g,
+  option_type = "American",
+  I = 1800L,          # Delta t = 5 / 1800 = 1/360, so t = 3 is on the grid
+  J = 10000L,
+  I_ship = 1200L,
+  tail_prob = 0.00001
+)
 
-# cat("\nHIGHER STRIKES\n")
+case_2_five_year_strike <- finite_difference_tc_pop_g(
+  tc_rate_func = tc_rate_func,
+  strike_func = new_strike_func,
+  table_input = case_2_five_year_input,
+  model_par = model_par_g,
+  option_type = "American",
+  I = 1800L,
+  J = 10000L,
+  I_ship = 1200L,
+  tail_prob = 0.00001
+)
 
-# check_case_2_regions(
-#   result = figure_data_displaced_g$with_extension
-# )
+beep(sound = 4)
+
+
+# ------------------------------------------------------------
+# Compare (USD millions, USD/JPY = 110)
+# ------------------------------------------------------------
+
+extension_check <- data.frame(
+
+  X0 = table_8_spot_rates,
+
+  walk_away_original =
+    value_at_spot(case_2_with_extension) -
+    value_at_spot(case_2_without_extension),
+
+  extend_original =
+    value_at_spot(case_2_with_extension) -
+    value_at_spot(case_2_five_year),
+
+  walk_away_displaced =
+    value_at_spot(case_2_with_extension_strike) -
+    value_at_spot(case_2_without_extension_strike),
+
+  extend_displaced =
+    value_at_spot(case_2_with_extension_strike) -
+    value_at_spot(case_2_five_year_strike)
+
+)
+
+print(round(extension_check, 3), row.names = FALSE)
+
+# OU values for comparison (Section 10.4):
+#   walk_away_original at 2,500: 2.751, at 20,000: 0.004
+#   walk_away_displaced at 2,500: 5.827, at 20,000: 0.147
+
+
+
+
+# ============================================================
+# Check: lower bound from buying the ship at t = 3
+#
+# V_ship(x, 0; 25) - N * (15,000 A(2,r) + 11,000 e^{-2r} A(1,r))
+#   - e^{-3r} K(3)
+#
+# Same as in case_2_loechte_v3.R, but with the GMR ship value
+# ============================================================
+
+r <- model_par_g$r
+
+pv_lockup_payments <- 360 * (
+  15000 * A_func(2, r) +
+    11000 * exp(-2 * r) * A_func(1, r)
+)
+
+buy_at_3 <- function(strike_function) {
+
+  (
+    ship_value_g_func(
+      X = table_8_spot_rates,
+      time = 0,
+      scrap_time = 25,
+      model_par = model_par_g
+    ) -
+      pv_lockup_payments -
+      exp(-3 * r) * strike_function(3)
+  ) / 1e6
+
+}
+
+pv_lockup_payments / 1e6     # expected: 13.773
+
+bound_check <- data.frame(
+
+  X0 = table_8_spot_rates,
+
+  bound_original = buy_at_3(strike_func),
+  without_ext_original = value_at_spot(case_2_without_extension),
+  with_ext_original = value_at_spot(case_2_with_extension),
+
+  bound_displaced = buy_at_3(new_strike_func),
+  without_ext_displaced = value_at_spot(case_2_without_extension_strike),
+  with_ext_displaced = value_at_spot(case_2_with_extension_strike)
+
+)
+
+print(round(bound_check, 3), row.names = FALSE)
+
+# Every value should be >= its bound (up to rounding).
+min(
+  bound_check$without_ext_original - bound_check$bound_original,
+  bound_check$with_ext_original - bound_check$bound_original,
+  bound_check$without_ext_displaced - bound_check$bound_displaced,
+  bound_check$with_ext_displaced - bound_check$bound_displaced
+)
+
+# Expected bound_original:  -11.971 -0.293  9.564 18.451 26.704 34.498 41.939 49.097
+# Expected bound_displaced: -25.273 -13.595 -3.738  5.149 13.402 21.197 28.638 35.795
+
+
+
+
+#### Test of the GMR distribution against the OU distribution (for the same mean and variance)
+
+# OU
+pnorm(1000, mean = exp(-0.1) * 3000 + (1 - exp(-0.1)) * 9000,
+      sd = 3000 * sqrt((1 - exp(-0.2)) / 0.1))            # about 0.26
+# GMR
+pnorm(log(1000), mean = exp(-0.1) * log(3000) + (1 - exp(-0.1)) * 8.731373,
+      sd = sqrt(0.2733522^2 / 0.1 * (1 - exp(-0.2))))     # about 0.001

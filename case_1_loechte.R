@@ -244,6 +244,7 @@ print(max_abs_difference_relevant)
 plot_case_1 <- function(
   result,
   ylim = c(-20, 70),
+  title = NULL,
   show_y_label = TRUE,
   show_legend = TRUE
 ) {
@@ -297,23 +298,27 @@ plot_case_1 <- function(
   # Plot settings
   # ============================================================
 
+  # Colours from the colour guideline
   curve_cols <- c(
-    "#8DA0CB",
-    "#66C2A5",
-    "#FC8D62",
-    "#E78AC3"
+    "#59C1E1",   # Gard blue:  value at t = 15
+    "#002855",   # Navy:       value at t = 0
+    "#FF9B14",   # Orange:     net gain at t = 5
+    "#CD2D50"    # Maroon red: net gain at t = 10
   )
 
   old_par <- par(no.readonly = TRUE)
 
   on.exit(par(old_par))
 
+  # Bottom margin makes room for the legend below the x-axis
+  # label, top margin for the title
   par(
-    mar = if (show_y_label) {
-      c(4.2, 5.4, 0.5, 1.8)
-    } else {
-      c(4.2, 3.3, 0.5, 1.8)
-    },
+    mar = c(
+      if (show_legend) 6.6 else 4.2,
+      if (show_y_label) 5.4 else 3.3,
+      if (is.null(title)) 0.5 else 2.4,
+      1.8
+    ),
     mgp = c(2.3, 0.7, 0),
     cex.axis = 1.15
   )
@@ -382,16 +387,36 @@ plot_case_1 <- function(
   # Grid lines
   # ============================================================
 
-  abline(
-    h = y_ticks,
+  # abline(
+  #   h = y_ticks,
+  #   col = "grey90",
+  #   lwd = 0.5
+  # )
+
+  # abline(
+  #   v = x_ticks,
+  #   col = "grey93",
+  #   lwd = 0.5
+  # )
+
+    usr <- par("usr")
+
+  # Horizontal grid lines, including the one at the top edge
+  segments(
+    x0 = usr[1], x1 = usr[2],
+    y0 = y_ticks,
     col = "grey90",
-    lwd = 0.5
+    lwd = 0.5,
+    xpd = TRUE
   )
 
-  abline(
-    v = x_ticks,
+  # Vertical grid lines, including the one at the right edge
+  segments(
+    x0 = x_ticks,
+    y0 = usr[3], y1 = usr[4],
     col = "grey93",
-    lwd = 0.5
+    lwd = 0.5,
+    xpd = TRUE
   )
 
   # Zero line
@@ -467,13 +492,44 @@ plot_case_1 <- function(
 
 
   # ============================================================
-  # Legend
+  # Title
+  # ============================================================
+
+  if (!is.null(title)) {
+
+    mtext(
+      title,
+      side = 3,
+      line = 0.8,
+      cex = 1.35,
+      font = 1
+    )
+
+  }
+
+
+  # ============================================================
+  # Legend: one row below the x-axis label
   # ============================================================
 
   if (show_legend) {
 
+    usr <- par("usr")
+
+    # Top of the legend 4.1 text lines below the plot area
+    y_legend <- grconvertY(
+      grconvertY(usr[3], "user", "inches") - 4.1 * par("csi"),
+      "inches",
+      "user"
+    )
+
+    # Centred on the whole figure (not only the plot area), so the
+    # one-row legend has the full width available
     legend(
-      "topleft",
+      x = grconvertX(0.5, "ndc", "user"),
+      y = y_legend,
+      xjust = 0.5,
+      yjust = 1,
       legend = c(
         "Value at t = 15",
         "Value at t = 0",
@@ -483,9 +539,13 @@ plot_case_1 <- function(
       col = curve_cols,
       lty = 1,
       lwd = 2.5,
-      cex = 1.05,
+      cex = 1,
+      horiz = TRUE,
       bty = "n",
-      inset = 0.02
+      seg.len = 1.8,
+      x.intersp = 0.5,
+      text.width = NA,
+      xpd = NA
     )
 
   }
@@ -506,13 +566,15 @@ dir.create(
 
 pdf(
   "figures/case_1_a.pdf",
-  width = 7,
-  height = 5
+  width = 8,
+  height = 5,
+  family = "Times"
 )
 
 plot_case_1(
   result = case_1_result,
-  ylim = c(-20, 70),
+  ylim = c(-20, 60),
+  title = "Original strike prices",
   show_y_label = TRUE,
   show_legend = TRUE
 )
@@ -618,20 +680,22 @@ x_intersection
 
 
 # ------------------------------------------------------------
-# Higher strike prices (no legend, no y-label)
+# Higher strike prices
 # ------------------------------------------------------------
 
 pdf(
   "figures/case_1_b.pdf",
-  width = 7,
-  height = 5
+  width = 8,
+  height = 5,
+  family = "Times"
 )
 
 plot_case_1(
   result = case_1_result_2,
   ylim = c(-10, 20),
-  show_y_label = FALSE,
-  show_legend = FALSE
+  title = "Higher strike prices",
+  show_y_label = TRUE,
+  show_legend = TRUE
 )
 
 dev.off()
