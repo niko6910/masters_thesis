@@ -291,7 +291,7 @@ fd_results[["22500"]]$exercise_boundary[1]
 
 fd_results[["25000"]]$exercise_boundary[1]
 
-
+fd_results[["30000"]]$exercise_boundary[1]
 
 
 # ============================================================

@@ -34,6 +34,10 @@ model_par_g <- c(
 # Numerical settings
 # ============================================================
 
+# Common grid for all baseline GMR runs (European and American)
+X_min_grid <- 1
+X_max_grid <- 100000
+
 I <- 1800L
 J <- 10000L
 I_ship <- 1200L
@@ -191,6 +195,8 @@ table_3_input <- list(
 table_3_g <- make_table_3_g(
   model_par = model_par_g,
   table_input = table_3_input,
+  X_min_override = X_min_grid,
+  X_max_override = X_max_grid,
   I = I_ship,
   J = J
 )
@@ -479,8 +485,8 @@ for (s in seq_along(sigma_ou_values)) {
     I = I,
     J = J,
     I_ship = I_ship,
-    X_min_override = 1000,
-    X_max_override = 100000
+    X_min_override = X_min_grid,
+    X_max_override = X_max_grid
   )
 
   table_4_g[, s] <- stats::approx(
@@ -515,8 +521,8 @@ base_option <- finite_difference_tc_pop_g(
   I = I,
   J = J,
   I_ship = I_ship,
-  X_min_override = 1000,
-  X_max_override = 100000
+  X_min_override = X_min_grid,
+  X_max_override = X_max_grid
 )
 
 option_values <- stats::approx(
@@ -562,24 +568,24 @@ table_6_input <- list(
   strike_at_0 = 102e6
 )
 
-# # Keep the original arithmetic OU terminal strike.
-# strike_at_mat <- (
-#   360 * theta_ou * A_func(
-#     table_6_input$remaining_ship_life - table_6_input$maturity,
-#     model_par_g$r
-#   ) +
-#     exp(
-#       -model_par_g$r * (
-#         table_6_input$remaining_ship_life - table_6_input$maturity
-#       )
-#     ) * model_par_g$scrap_value
-# )
+# Keep the original arithmetic OU terminal strike.
+strike_at_mat <- (
+  360 * theta_ou * A_func(
+    table_6_input$remaining_ship_life - table_6_input$maturity,
+    model_par_g$r
+  ) +
+    exp(
+      -model_par_g$r * (
+        table_6_input$remaining_ship_life - table_6_input$maturity
+      )
+    ) * model_par_g$scrap_value
+)
 
-# strike_func <- make_linear_strike_func(
-#   strike_at_0 = table_6_input$strike_at_0,
-#   strike_at_mat = strike_at_mat,
-#   maturity = table_6_input$maturity
-# )
+strike_func <- make_linear_strike_func(
+  strike_at_0 = table_6_input$strike_at_0,
+  strike_at_mat = strike_at_mat,
+  maturity = table_6_input$maturity
+)
 
 
 # ============================================================
@@ -593,18 +599,18 @@ ship_at_maturity <- ship_value_cn_g(
   I = I_ship,
   J = J,
   X_eval = table_6_input$spot_rate_0,
-  X_min_override = 1,
-  X_max_override = 65000,
+  X_min_override = X_min_grid,
+  X_max_override = X_max_grid,
   store_surface = FALSE
 )
 
-strike_at_mat <- ship_at_maturity$value_at_spot
+# strike_at_mat <- ship_at_maturity$value_at_spot
 
-strike_func <- make_linear_strike_func(
-  strike_at_0 = table_6_input$strike_at_0,
-  strike_at_mat = strike_at_mat,
-  maturity = table_6_input$maturity
-)
+# strike_func <- make_linear_strike_func(
+#   strike_at_0 = table_6_input$strike_at_0,
+#   strike_at_mat = strike_at_mat,
+#   maturity = table_6_input$maturity
+# )
 
 cat("\nGeometric terminal strike (USD millions):\n")
 print(strike_at_mat / 1e6)
@@ -631,8 +637,8 @@ fd_results <- lapply(
       I = I,
       J = J,
       I_ship = I_ship,
-      X_min_override = 1,
-      X_max_override = 65000
+      X_min_override = X_min_grid,
+      X_max_override = X_max_grid
     )
   }
 )
@@ -694,8 +700,8 @@ fd_results_european <- lapply(
       I = I,
       J = J,
       I_ship = I_ship,
-      X_min_override = 1,
-      X_max_override = 65000
+      X_min_override = X_min_grid,
+      X_max_override = X_max_grid
     )
   }
 )
@@ -915,6 +921,12 @@ pdf(
 plot_exercise_boundaries_g(fd_results)
 
 dev.off()
+
+# Critical freight rate at t = 0 for each contracted T/C rate
+sapply(fd_results, function(z) z$exercise_boundary[1])
+# Critical freight rate at maturity (same for all rates)
+sapply(fd_results, function(z) tail(z$exercise_boundary, 1))
+# Expected at maturity: about 19,470 (first grid point where the GMR ship value at T exceeds 92.865m)
 
 
 # ============================================================

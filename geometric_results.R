@@ -653,3 +653,245 @@ ggsave(
   height = 6
 )
 
+
+
+
+
+# ============================================================
+# Figure: expected future freight rate under OU and GMR
+#
+# E_t[X(T)] under GMR can be written as
+#   theta* (x / theta*)^B * exp{ s B (1 - B) },
+#   B = exp(-kappa (T - t)),  s = sigma_g^2 / (4 kappa),
+# while OU gives theta* + B (x - theta*).
+# ============================================================
+
+kappa_fig  <- 0.25
+theta_fig  <- 20000
+sigma_fig  <- 5000
+
+# Matched GMR volatility
+sigma_g_fig <- sqrt(
+  2 * kappa_fig *
+    log(1 + sigma_fig^2 / (2 * kappa_fig * theta_fig^2))
+)
+
+s_fig <- sigma_g_fig^2 / (4 * kappa_fig)
+
+expected_ou <- function(x, tau) {
+  B <- exp(-kappa_fig * tau)
+  theta_fig + B * (x - theta_fig)
+}
+
+expected_gmr <- function(x, tau) {
+  B <- exp(-kappa_fig * tau)
+  theta_fig * (x / theta_fig)^B * exp(s_fig * B * (1 - B))
+}
+
+expected_gmr_no_boost <- function(x, tau) {
+  B <- exp(-kappa_fig * tau)
+  theta_fig * (x / theta_fig)^B
+}
+# expected_gmr_median <- function(x, tau) {
+#   B <- exp(-kappa_fig * tau)
+#   theta_tilde <- log(theta_fig) - s_fig
+#   exp(B * log(x) + (1 - B) * theta_tilde)
+# }
+
+
+# x_fig <- seq(500, 40000, by = 100)
+
+x_fig <- c(seq(1, 1000, by = 1), seq(1100, 40000, by = 100))
+
+fig_cols <- c(
+  "#8DA0CB",   # OU
+  "#FC8D62",   # GMR
+  "#66C2A5"    # third curve
+)
+
+
+# ------------------------------------------------------------
+# Shared plot settings (same text sizes as the Case 2 plots)
+# ------------------------------------------------------------
+
+setup_fig <- function(xlim, ylim, ylab) {
+
+  par(
+    mar = c(5.0, 6.6, 0.8, 2.0),
+    mgp = c(2.3, 0.8, 0),
+    cex.axis = 1.4
+  )
+
+  plot(
+    NA,
+    xlim = xlim,
+    ylim = ylim,
+    xlab = "",
+    ylab = "",
+    xaxs = "i",
+    yaxs = "i",
+    xaxt = "n",
+    yaxt = "n",
+    bty = "l"
+  )
+
+  x_ticks <- pretty(xlim, n = 8)
+  x_ticks <- x_ticks[x_ticks >= xlim[1] & x_ticks <= xlim[2]]
+
+  y_ticks <- pretty(ylim, n = 7)
+  y_ticks <- y_ticks[y_ticks >= ylim[1] & y_ticks <= ylim[2]]
+
+  axis(
+    side = 1,
+    at = x_ticks,
+    labels = format(x_ticks, big.mark = ",", scientific = FALSE)
+  )
+
+  axis(
+    side = 2,
+    at = y_ticks,
+    labels = format(y_ticks, big.mark = ",", scientific = FALSE),
+    las = 1
+  )
+
+  abline(h = y_ticks, col = "grey90", lwd = 0.5)
+  abline(v = x_ticks, col = "grey93", lwd = 0.5)
+
+  # Long-run mean
+  abline(v = theta_fig, col = "grey65", lty = 2, lwd = 1)
+
+  mtext(
+    "Current freight rate x (USD/day)",
+    side = 1,
+    line = 3.2,
+    cex = 1.35
+  )
+
+  mtext(
+    ylab,
+    side = 2,
+    line = 4.8,
+    cex = 1.35
+  )
+
+}
+
+
+# ------------------------------------------------------------
+# (a) Expected freight rate in five years
+# ------------------------------------------------------------
+
+pdf(
+  "figures/gmr_expected_rate_levels.pdf",
+  width = 7,
+  height = 5
+)
+
+setup_fig(
+  xlim = c(0, 40000),
+  ylim = c(0, 30000),
+  ylab = "Expected rate in 5 years (USD/day)"
+)
+
+lines(x_fig, expected_ou(x_fig, 5),
+      col = fig_cols[1], lwd = 2.5, lty = 1)
+
+lines(x_fig, expected_gmr(x_fig, 5),
+      col = fig_cols[2], lwd = 2.5, lty = 1)
+
+lines(x_fig, expected_gmr_no_boost(x_fig, 5),
+      col = fig_cols[3], lwd = 2.5, lty = 2)
+
+legend(
+  "topleft",
+  legend = c(
+    "OU",
+    "GMR",
+    expression(x^beta * (theta^"*")^(1 - beta))
+  ),
+  col = c(fig_cols[1], fig_cols[2], fig_cols[3]),
+  lty = c(1, 1, 2),
+  lwd = c(2.5, 2.5, 2.0),
+  cex = 1.25,
+  bty = "n",
+  inset = 0.02
+)
+
+dev.off()
+
+
+# ------------------------------------------------------------
+# (b) Difference GMR minus OU for three horizons
+# ------------------------------------------------------------
+
+horizons_fig <- c(1, 5, 10)
+
+pdf(
+  "figures/gmr_expected_rate_difference.pdf",
+  width = 7,
+  height = 5
+)
+
+setup_fig(
+  xlim = c(5000, 40000),
+  ylim = c(-2500, 500),
+  ylab = "GMR minus OU (USD/day)"
+)
+
+abline(h = 0, col = "grey40", lwd = 1)
+
+for (i in seq_along(horizons_fig)) {
+
+  lines(
+    x_fig,
+    expected_gmr(x_fig, horizons_fig[i]) -
+      expected_ou(x_fig, horizons_fig[i]),
+    col = fig_cols[i],
+    lwd = 2.5,
+    lty = 1
+  )
+
+}
+
+legend(
+  "bottom",
+  legend = paste0(horizons_fig, if (TRUE) c(" year", " years", " years")),
+  col = fig_cols,
+  lty = c(1,1,1), # seq_along(horizons_fig),
+  lwd = 2.5,
+  cex = 1.25,
+  bty = "n",
+  inset = 0.02
+)
+
+dev.off()
+
+
+# ------------------------------------------------------------
+# Numbers for the text
+# ------------------------------------------------------------
+
+for (tau in horizons_fig) {
+
+  d <- function(x) expected_gmr(x, tau) - expected_ou(x, tau)
+
+  cat(
+    "Horizon", tau,
+    ": GMR above OU between",
+    round(uniroot(d, c(100, theta_fig))$root),
+    "and",
+    round(uniroot(d, c(theta_fig, 2e5))$root),
+    "| at theta*:", round(d(theta_fig)),
+    "| at 5,000:", round(d(5000)),
+    "\n"
+  )
+
+}
+
+# Expected:
+#   Horizon 1 : 14333 and 28527 | at theta*: 204 | at 5,000: -1454
+#   Horizon 5 : 14059 and 27978 | at theta*: 242 | at 5,000: -2095
+#   Horizon 10: 13944 and 27758 | at theta*:  89 | at 5,000:  -841
+
+
+
