@@ -1,29 +1,27 @@
 # ============================================================
 # Plotting functions for Case 2 (used for both OU and GMR)
 #
-# Based on plot_case_2_geometric() in case_2_geometric.R, with
-# these changes:
-#   - no text labels at the stopping boundaries
-#   - larger text on the axes, axis titles and legend
-#   - no dotted vertical lines below the stopping points, since
-#     they ran into the legend once the text was larger
-#   - legend position can be chosen (legend_position)
-#
-# Each plot is saved as its own pdf with pdf(), as before.
+# source("case_2_plot_functions.R") in case_2_loechte.R and
+# case_2_geometric.R. Each plot is saved as its own pdf with
+# pdf(), as for Case 1.
 # ============================================================
 
 
 # ============================================================
 # Critical freight-rate curves for Case 2
+# (same design as the Case 1 plots: title above the plot,
+# one-row legend below the x-axis label, colours from the
+# colour guideline)
 # ============================================================
 
 plot_case_2_boundaries <- function(
   with_extension,
   without_extension,
-  ylim = c(0, 4000),
+  ylim = c(0, 7000),
+  title = NULL,
+  label_stops = FALSE,
   show_y_label = TRUE,
-  show_legend = TRUE,
-  legend_position = "bottomleft"
+  show_legend = TRUE
 ) {
 
   # ============================================================
@@ -51,24 +49,31 @@ plot_case_2_boundaries <- function(
   # Plot settings
   # ============================================================
 
+  # Colours from the colour guideline
   curve_cols <- c(
-    "#8DA0CB",
-    "#FC8D62"
+    "#002855",   # Navy:       with extension options
+    "#59C1E1"    # Gard blue:  without extension options
   )
+
+  stop_col <- "#CD2D50"   # Maroon red: stopping boundary
 
   old_par <- par(no.readonly = TRUE)
 
   on.exit(par(old_par))
 
-  # Larger margins than before, to make room for the larger text
+  # Bottom margin makes room for the legend below the x-axis
+  # label, top margin for the title. The left margin is a bit
+  # wider than in Case 1, since the tick labels (e.g. 16,000)
+  # are wider.
   par(
-    mar = if (show_y_label) {
-      c(5.0, 6.6, 0.8, 2.0)
-    } else {
-      c(5.0, 5.4, 0.8, 2.0)
-    },
-    mgp = c(2.3, 0.8, 0),
-    cex.axis = 1.4
+    mar = c(
+      if (show_legend) 6.6 else 4.2,
+      if (show_y_label) 6.0 else 3.3,
+      if (is.null(title)) 0.5 else 2.4,
+      1.8
+    ),
+    mgp = c(2.3, 0.7, 0),
+    cex.axis = 1.15
   )
 
 
@@ -128,18 +133,25 @@ plot_case_2_boundaries <- function(
   # Grid lines
   # ============================================================
 
-  abline(
-    h = y_ticks,
+  usr <- par("usr")
+
+  # Horizontal grid lines, including the one at the top edge
+  segments(
+    x0 = usr[1], x1 = usr[2],
+    y0 = y_ticks,
     col = "grey90",
-    lwd = 0.5
+    lwd = 0.5,
+    xpd = TRUE
   )
 
-  abline(
-    v = x_ticks,
+  # Vertical grid lines, including the one at the right edge
+  segments(
+    x0 = x_ticks,
+    y0 = usr[3], y1 = usr[4],
     col = "grey93",
-    lwd = 0.5
+    lwd = 0.5,
+    xpd = TRUE
   )
-
 
   # Start of American exercise period
   abline(
@@ -151,9 +163,20 @@ plot_case_2_boundaries <- function(
 
 
   # ============================================================
-  # Exercise boundary WITH extension options
+  # Exercise boundaries (both solid, as in Case 1)
   # ============================================================
 
+  # Without extension options (drawn first, so the curve with
+  # extension options lies on top where they coincide)
+  lines(
+    time_grid,
+    exercise_without,
+    col = curve_cols[2],
+    lwd = 2.5,
+    lty = 1
+  )
+
+  # With extension options
   lines(
     time_grid,
     exercise_with,
@@ -164,20 +187,7 @@ plot_case_2_boundaries <- function(
 
 
   # ============================================================
-  # Exercise boundary WITHOUT extension options
-  # ============================================================
-
-  lines(
-    time_grid,
-    exercise_without,
-    col = curve_cols[2],
-    lwd = 2.5,
-    lty = 2
-  )
-
-
-  # ============================================================
-  # Stopping boundaries at t = 5, 6, 7 (points only, no text)
+  # Stopping boundaries at t = 5, 6, 7
   # ============================================================
 
   if (length(stop_times) > 0) {
@@ -186,9 +196,23 @@ plot_case_2_boundaries <- function(
       stop_times,
       stop_values,
       pch = 16,
-      cex = 1.2,
-      col = "black"
+      cex = 1.3,
+      col = stop_col
     )
+
+      if (label_stops) {
+
+      text(
+        stop_times,
+        stop_values,
+        labels = format(round(stop_values), big.mark = ","),
+        pos = 1,          # below the point
+        offset = 0.7,
+        cex = 0.95,
+        col = stop_col
+      )
+
+    }
 
   }
 
@@ -200,8 +224,8 @@ plot_case_2_boundaries <- function(
   mtext(
     "Time (years)",
     side = 1,
-    line = 3.2,
-    cex = 1.35
+    line = 2.7,
+    cex = 1.1
   )
 
   if (show_y_label) {
@@ -209,37 +233,66 @@ plot_case_2_boundaries <- function(
     mtext(
       "Critical freight rate (USD/day)",
       side = 2,
-      line = 4.8,
-      cex = 1.35
+      line = 4.3,
+      cex = 1.1
     )
 
   }
 
 
   # ============================================================
-  # Legend
+  # Title
+  # ============================================================
+
+  if (!is.null(title)) {
+
+    mtext(
+      title,
+      side = 3,
+      line = 0.8,
+      cex = 1.35,
+      font = 1
+    )
+
+  }
+
+
+  # ============================================================
+  # Legend: one row below the x-axis label
   # ============================================================
 
   if (show_legend) {
 
+    # Top of the legend 4.1 text lines below the plot area
+    y_legend <- grconvertY(
+      grconvertY(usr[3], "user", "inches") - 4.1 * par("csi"),
+      "inches",
+      "user"
+    )
+
+    # Centred on the whole figure (not only the plot area)
     legend(
-      legend_position,
+      x = grconvertX(0.5, "ndc", "user"),
+      y = y_legend,
+      xjust = 0.5,
+      yjust = 1,
       legend = c(
-        "With extension options",
-        "Without extension options",
-        "Stopping boundary"
+        "With extension options  ",
+        "Without extension options  ",
+        "Stopping boundary  "
       ),
-      col = c(
-        curve_cols,
-        "black"
-      ),
-      lty = c(1, 2, 0),
+      col = c(curve_cols, stop_col),
+      lty = c(1, 1, 0),
       pch = c(NA, NA, 16),
-      lwd = c(2.5, 2.5, 0),
-      pt.cex = 1.2,
-      cex = 1.25,
+      lwd = c(2.5, 2.5, NA),
+      pt.cex = 1.3,
+      cex = 1,
+      horiz = TRUE,
       bty = "n",
-      inset = 0.02
+      seg.len = 1.8,
+      x.intersp = 0.5,
+      text.width = NA,
+      xpd = NA
     )
 
   }

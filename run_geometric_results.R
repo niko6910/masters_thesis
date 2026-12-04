@@ -772,142 +772,10 @@ print(table_6_exercise_g)
 
 # ============================================================
 # Figure 4: Critical freight-rate curves
+# (same function as for OU, in american_plot_functions.R)
 # ============================================================
 
-plot_exercise_boundaries_g <- function(
-  results,
-  title = "Critical Freight Rate Curves - Geometric Mean Reversion",
-  ylim = c(0, 55000)
-) {
-
-  curve_cols <- c(
-    "#8DA0CB",
-    "#66C2A5",
-    "#FC8D62",
-    "#E78AC3",
-    "#A6D854"
-  )
-
-  curve_cols <- rep(
-    curve_cols,
-    length.out = length(results)
-  )
-
-  par(
-    mar = c(4.2, 6.2, 3.5, 1.5),
-    mgp = c(2.2, 0.7, 0)
-  )
-
-
-  # ==========================================================
-  # Empty plot
-  # ==========================================================
-
-  plot(
-    NA,
-    xlim = range(results[[1]]$time_grid),
-    ylim = ylim,
-    xlab = "",
-    ylab = "",
-    main = title,
-    xaxs = "i",
-    yaxs = "i",
-    xaxt = "n",
-    yaxt = "n",
-    bty = "l"
-  )
-
-
-  # ==========================================================
-  # Axes
-  # ==========================================================
-
-  axis(
-    side = 1,
-    at = seq(
-      min(results[[1]]$time_grid),
-      max(results[[1]]$time_grid),
-      by = 1
-    )
-  )
-
-  y_ticks <- seq(
-    ylim[1],
-    ylim[2],
-    by = 5000
-  )
-
-  axis(
-    side = 2,
-    at = y_ticks,
-    labels = format(
-      y_ticks,
-      big.mark = ",",
-      scientific = FALSE
-    ),
-    las = 1
-  )
-
-  mtext(
-    "Time (years)",
-    side = 1,
-    line = 2.4
-  )
-
-  mtext(
-    "Critical freight rate (USD/day)",
-    side = 2,
-    line = 4.6
-  )
-
-
-  # ==========================================================
-  # Grid lines
-  # ==========================================================
-
-  abline(
-    h = y_ticks[y_ticks > ylim[1] & y_ticks < ylim[2]],
-    col = "grey90",
-    lty = 1
-  )
-
-
-  # ==========================================================
-  # Exercise boundary curves
-  # ==========================================================
-
-  for (i in seq_along(results)) {
-
-    lines(
-      x = results[[i]]$time_grid,
-      y = results[[i]]$exercise_boundary,
-      col = curve_cols[i],
-      lwd = 2.5
-    )
-
-  }
-
-
-  # ==========================================================
-  # Legend
-  # ==========================================================
-
-  legend(
-    "topright",
-    legend = paste0(
-      "T/C rate = ",
-      format(
-        as.numeric(names(results)),
-        big.mark = ",",
-        scientific = FALSE
-      )
-    ),
-    col = curve_cols,
-    lwd = 2.5,
-    bty = "n",
-    inset = 0.02
-  )
-}
+source("american_plot_functions.R")
 
 
 dir.create("figures", showWarnings = FALSE)
@@ -915,10 +783,15 @@ dir.create("figures", showWarnings = FALSE)
 pdf(
   "figures/critical_freight_rate_curves_geometric.pdf",
   width = 8,
-  height = 5
+  height = 5,
+  family = "Times"
 )
 
-plot_exercise_boundaries_g(fd_results)
+plot_exercise_boundaries(
+  fd_results,
+  ylim = c(0, 50000),
+  title = "Critical freight rates under GMR"
+)
 
 dev.off()
 
@@ -929,31 +802,335 @@ sapply(fd_results, function(z) tail(z$exercise_boundary, 1))
 # Expected at maturity: about 19,470 (first grid point where the GMR ship value at T exceeds 92.865m)
 
 
+
+
 # ============================================================
-# Bermudan example: Case 1 (uncomment to run)
+# Check: grid boundaries for the American T/C-POP
 # ============================================================
 
-# case_1_input <- list(
-#   spot_rate_0 = 20000,
-#   time = 0,
-#   maturity = 15,
-#   remaining_ship_life = 25,
-#   exercise_times = c(5, 10, 15),
-#   exercise_strikes = c(44e6, 44e6, 24e6)
-# )
+# (a) The fixed grid actually used for Table 6 / Figure 4
+cat("\nFixed grid used (X_min, X_max):\n")
+print(exp(range(fd_results[["20000"]]$Y)))
+print(length(fd_results[["20000"]]$Y))   # should be J + 1 = 10001
+
+# (b) What the p-rule from (5.4) would have given, with p = 1e-4
+grid_check <- finite_difference_tc_pop_g(
+  tc_rate_func = make_constant_tc_rate_func(20000),
+  strike_func = strike_func,
+  table_input = table_6_input,   # spot_rate_0 = 20000, maturity = 5
+  model_par = model_par_g,
+  option_type = "American",
+  I = 100L,                      # the grid range does not depend on I, so keep it fast
+  J = J,
+  I_ship = I_ship,
+  tail_prob = 1e-4               # no overrides: use the p-rule
+)
+
+cat("\np-rule grid with p = 1e-4 (X_min, X_max):\n")
+print(exp(range(grid_check$Y)))
+
+rm(grid_check)
+
+
+
+# ============================================================
+# Figure: expected future freight rate under OU and GMR
 #
-# case_1_rate <- function(t) {
-#   if (t < 5) 27450 else if (t < 10) 22600 else 19750
-# }
+# E_t[X(T)] under GMR can be written as
+#   theta* (x / theta*)^B * exp{ s B (1 - B) },
+#   B = exp(-kappa (T - t)),  s = sigma_g^2 / (4 kappa),
+# while OU gives theta* + B (x - theta*).
 #
-# case_1_result <- finite_difference_tc_pop_g(
-#   tc_rate_func = case_1_rate,
-#   table_input = case_1_input,
-#   model_par = model_par_g,
-#   option_type = "Bermudan",
-#   I = 1800L,
-#   J = 1000L,
-#   I_ship = 1200L,
-#   X_min_override = 1000,
-#   X_max_override = 100000
-# )
+# ============================================================
+
+kappa_fig  <- 0.25
+theta_fig  <- 20000
+sigma_fig  <- 5000
+
+# Matched GMR volatility
+sigma_g_fig <- sqrt(
+  2 * kappa_fig *
+    log(1 + sigma_fig^2 / (2 * kappa_fig * theta_fig^2))
+)
+
+s_fig <- sigma_g_fig^2 / (4 * kappa_fig)
+
+expected_ou <- function(x, tau) {
+  B <- exp(-kappa_fig * tau)
+  theta_fig + B * (x - theta_fig)
+}
+
+expected_gmr <- function(x, tau) {
+  B <- exp(-kappa_fig * tau)
+  theta_fig * (x / theta_fig)^B * exp(s_fig * B * (1 - B))
+}
+
+expected_gmr_no_boost <- function(x, tau) {
+  B <- exp(-kappa_fig * tau)
+  theta_fig * (x / theta_fig)^B
+}
+
+
+x_fig <- c(seq(1, 1000, by = 1), seq(1100, 40000, by = 100))
+
+
+# ------------------------------------------------------------
+# Colours from the colour guideline
+# ------------------------------------------------------------
+
+col_navy      <- "#002855"
+col_gard_blue <- "#59C1E1"
+col_orange    <- "#FF9B14"
+col_maroon    <- "#CD2D50"
+
+
+# ------------------------------------------------------------
+# Shared plot settings (same as plot_case_1 / plot_case_2)
+# ------------------------------------------------------------
+
+setup_fig <- function(xlim, ylim, ylab, title = NULL, zero_line = FALSE) {
+
+  par(
+    mar = c(
+      6.6,                              # room for the legend
+      6.0,                              # wide tick labels (30,000)
+      if (is.null(title)) 0.5 else 2.4,
+      1.8
+    ),
+    mgp = c(2.3, 0.7, 0),
+    cex.axis = 1.15
+  )
+
+  plot(
+    NA,
+    xlim = xlim,
+    ylim = ylim,
+    xlab = "",
+    ylab = "",
+    xaxs = "i",
+    yaxs = "i",
+    xaxt = "n",
+    yaxt = "n",
+    bty = "l"
+  )
+
+  x_ticks <- pretty(xlim, n = 8)
+  x_ticks <- x_ticks[x_ticks >= xlim[1] & x_ticks <= xlim[2]]
+
+  y_ticks <- pretty(ylim, n = 7)
+  y_ticks <- y_ticks[y_ticks >= ylim[1] & y_ticks <= ylim[2]]
+
+  axis(
+    side = 1,
+    at = x_ticks,
+    labels = format(x_ticks, big.mark = ",", scientific = FALSE, trim = TRUE)
+  )
+
+  axis(
+    side = 2,
+    at = y_ticks,
+    labels = format(y_ticks, big.mark = ",", scientific = FALSE, trim = TRUE),
+    las = 1
+  )
+
+  # Grid lines, including the ones at the top and right edges
+  usr <- par("usr")
+
+  segments(
+    x0 = usr[1], x1 = usr[2],
+    y0 = y_ticks,
+    col = "grey90",
+    lwd = 0.5,
+    xpd = TRUE
+  )
+
+  segments(
+    x0 = x_ticks,
+    y0 = usr[3], y1 = usr[4],
+    col = "grey93",
+    lwd = 0.5,
+    xpd = TRUE
+  )
+
+  # Zero line
+  if (zero_line) {
+    abline(h = 0, col = "grey65", lwd = 1)
+  }
+
+  # Long-run mean
+  abline(v = theta_fig, col = "grey65", lty = 2, lwd = 1)
+
+  mtext(
+    expression(paste("Current freight rate ", italic(x), " (USD/day)")),
+    side = 1,
+    line = 2.7,
+    cex = 1.1
+  )
+
+  mtext(
+    ylab,
+    side = 2,
+    line = 4.3,
+    cex = 1.1
+  )
+
+  if (!is.null(title)) {
+    mtext(
+      title,
+      side = 3,
+      line = 0.8,
+      cex = 1.35,
+      font = 1
+    )
+  }
+
+}
+
+
+# One-row legend below the x-axis label, centred on the figure
+legend_below <- function(legend, col, lty, lwd = 2.5) {
+
+  usr <- par("usr")
+
+  y_legend <- grconvertY(
+    grconvertY(usr[3], "user", "inches") - 4.1 * par("csi"),
+    "inches",
+    "user"
+  )
+
+  legend(
+    x = grconvertX(0.5, "ndc", "user"),
+    y = y_legend,
+    xjust = 0.5,
+    yjust = 1,
+    legend = legend,
+    col = col,
+    lty = lty,
+    lwd = lwd,
+    cex = 1,
+    horiz = TRUE,
+    bty = "n",
+    seg.len = 2.2,
+    x.intersp = 0.5,
+    text.width = NA,
+    xpd = NA
+  )
+
+}
+
+
+# ------------------------------------------------------------
+# (a) Expected freight rate in five years
+# ------------------------------------------------------------
+
+pdf(
+  "figures/gmr_expected_rate_levels.pdf",
+  width = 8,
+  height = 5,
+  family = "Times"
+)
+
+setup_fig(
+  xlim = c(0, 40000),
+  ylim = c(0, 30000),
+  ylab = "Expected rate in 5 years (USD/day)",
+  title = "Expected freight rate in five years"
+)
+
+lines(x_fig, expected_ou(x_fig, 5),
+      col = col_navy, lwd = 2.5, lty = 1)
+
+lines(x_fig, expected_gmr(x_fig, 5),
+      col = col_orange, lwd = 2.5, lty = 1)
+
+lines(x_fig, expected_gmr_no_boost(x_fig, 5),
+      col = col_gard_blue, lwd = 2.5, lty = 2)
+
+legend_below(
+  legend = c(
+    expression("OU"),
+    expression("GMR"),
+    expression(italic(x)^beta * (theta^"*")^{1 - beta})
+  ),
+  col = c(col_navy, col_orange, col_gard_blue),
+  lty = c(1, 1, 2)
+)
+
+dev.off()
+
+
+# ------------------------------------------------------------
+# (b) Difference GMR minus OU for three horizons
+# ------------------------------------------------------------
+
+horizons_fig <- c(1, 5, 10)
+
+horizon_cols <- c(
+  col_gard_blue,   # 1 year
+  col_navy,        # 5 years
+  col_maroon       # 10 years
+)
+
+pdf(
+  "figures/gmr_expected_rate_difference.pdf",
+  width = 8,
+  height = 5,
+  family = "Times"
+)
+
+setup_fig(
+  xlim = c(5000, 40000),
+  ylim = c(-2500, 500),
+  ylab = "GMR minus OU (USD/day)",
+  title = "Difference between GMR and OU",
+  zero_line = TRUE
+)
+
+for (i in seq_along(horizons_fig)) {
+
+  lines(
+    x_fig,
+    expected_gmr(x_fig, horizons_fig[i]) -
+      expected_ou(x_fig, horizons_fig[i]),
+    col = horizon_cols[i],
+    lwd = 2.5,
+    lty = 1
+  )
+
+}
+
+legend_below(
+  legend = c("1 year", "5 years", "10 years"),
+  col = horizon_cols,
+  lty = c(1, 1, 1)
+)
+
+dev.off()
+
+
+# ------------------------------------------------------------
+# Numbers for the text
+# ------------------------------------------------------------
+
+for (tau in horizons_fig) {
+
+  d <- function(x) expected_gmr(x, tau) - expected_ou(x, tau)
+
+  cat(
+    "Horizon", tau,
+    ": GMR above OU between",
+    round(uniroot(d, c(100, theta_fig))$root),
+    "and",
+    round(uniroot(d, c(theta_fig, 2e5))$root),
+    "| at theta*:", round(d(theta_fig)),
+    "| at 5,000:", round(d(5000)),
+    "\n"
+  )
+
+}
+
+# Expected:
+#   Horizon 1 : 14333 and 28527 | at theta*: 204 | at 5,000: -1454
+#   Horizon 5 : 14059 and 27978 | at theta*: 242 | at 5,000: -2095
+#   Horizon 10: 13944 and 27758 | at theta*:  89 | at 5,000:  -841
+

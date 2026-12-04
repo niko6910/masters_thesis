@@ -87,138 +87,7 @@ strike_func <- make_linear_strike_func(
 # Plot exercise boundaries
 # ============================================================
 
-plot_exercise_boundaries <- function(
-  fd_results,
-  title = "Critical Freight Rate Curves for Pure American T/C-POP",
-  ylim = c(0, 45000)
-) {
-
-  # Soft pastel colour palette
-  curve_cols <- c(
-    "#8DA0CB",
-    "#66C2A5",
-    "#FC8D62",
-    "#E78AC3",
-    "#A6D854",
-    "#FFD92F"
-  )
-
-  # Repeat colours if there are more curves than colours
-  curve_cols <- rep(
-    curve_cols,
-    length.out = length(fd_results)
-  )
-
-  par(
-    mar = c(4.2, 6.2, 3.5, 1.5),
-    mgp = c(2.2, 0.7, 0)
-  )
-
-  # ==========================================================
-  # Empty plot
-  # ==========================================================
-
-  plot(
-    NA,
-    xlim = range(fd_results[[1]]$time_grid),
-    ylim = ylim,
-    xlab = "",
-    ylab = "",
-    main = title,
-    xaxs = "i",
-    yaxs = "i",
-    xaxt = "n",
-    yaxt = "n",
-    bty = "l"
-  )
-
-  # ==========================================================
-  # Axes
-  # ==========================================================
-
-  axis(
-    side = 1,
-    at = seq(
-      min(fd_results[[1]]$time_grid),
-      max(fd_results[[1]]$time_grid),
-      by = 1
-    )
-  )
-
-  y_ticks <- seq(
-    ylim[1],
-    ylim[2],
-    by = 5000
-  )
-
-  axis(
-    side = 2,
-    at = y_ticks,
-    labels = format(
-      y_ticks,
-      big.mark = ",",
-      scientific = FALSE
-    ),
-    las = 1
-  )
-
-  mtext(
-    "Time (years)",
-    side = 1,
-    line = 2.4
-  )
-
-  mtext(
-    "Critical freight rate (USD/day)",
-    side = 2,
-    line = 4.6
-  )
-
-  # ==========================================================
-  # Grid lines
-  # ==========================================================
-
-  abline(
-    h = y_ticks[y_ticks > ylim[1] & y_ticks < ylim[2]],
-    col = "grey90",
-    lty = 1
-  )
-
-  # ==========================================================
-  # Exercise boundary curves
-  # ==========================================================
-
-  for (i in seq_along(fd_results)) {
-
-    lines(
-      fd_results[[i]]$time_grid,
-      fd_results[[i]]$exercise_boundary,
-      col = curve_cols[i],
-      lwd = 2.5
-    )
-
-  }
-
-  # ==========================================================
-  # Legend
-  # ==========================================================
-
-  legend(
-    "topright",
-    legend = paste0(
-      "T/C rate = ",
-      format(
-        as.numeric(names(fd_results)),
-        big.mark = ",",
-        scientific = FALSE
-      )
-    ),
-    col = curve_cols,
-    lwd = 2.5,
-    bty = "n",
-    inset = 0.02
-  )
-}
+source("american_plot_functions.R")
 
 
 
@@ -301,7 +170,9 @@ fd_results[["30000"]]$exercise_boundary[1]
 graphics.off()
 
 plot_exercise_boundaries(
-  fd_results
+  fd_results,
+  ylim = c(0, 50000),
+  title = "Critical freight rates under OU"
 )
 
 
@@ -312,11 +183,14 @@ plot_exercise_boundaries(
 pdf(
   "figures/critical_freight_rate_curves.pdf",
   width = 8,
-  height = 5
+  height = 5,
+  family = "Times"
 )
 
 plot_exercise_boundaries(
-  fd_results
+  fd_results,
+  ylim = c(0, 50000),
+  title = "Critical freight rates under OU"
 )
 
 dev.off()

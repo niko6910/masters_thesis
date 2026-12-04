@@ -482,7 +482,7 @@ plot_case_1 <- function(
   if (show_y_label) {
 
     mtext(
-      "Contract value / net gain (USD millions)",
+      "Contract value / net gain (USD million)",
       side = 2,
       line = 3.7,
       cex = 1.1
@@ -531,10 +531,10 @@ plot_case_1 <- function(
       xjust = 0.5,
       yjust = 1,
       legend = c(
-        "Value at t = 15",
-        "Value at t = 0",
-        "Net gain at t = 5",
-        "Net gain at t = 10"
+        expression(paste("Value at ", italic(t), " = 15")),
+        expression(paste("Value at ", italic(t), " = 0")),
+        expression(paste("Net gain at ", italic(t), " = 5")),
+        expression(paste("Net gain at ", italic(t), " = 10"))
       ),
       col = curve_cols,
       lty = 1,

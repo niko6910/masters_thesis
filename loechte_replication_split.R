@@ -250,9 +250,6 @@ print(table_3)
 # Reproducing Figure 1
 # ============================================================
 
-library(ggplot2)
-
-
 # ------------------------------------------------------------
 # Model parameters
 # ------------------------------------------------------------
@@ -471,98 +468,221 @@ figure_1_data <- data.frame(
 
 
 # ------------------------------------------------------------
-# Plot Figure 1
+# Plot Figure 1 (Figure 4.1 in the thesis)
+#
+# Same design as the other thesis plots: base R, title above
+# the plot, one-row legend below the x-axis label, colours from
+# the colour guideline, 8 x 5 inches in Times.
 # ------------------------------------------------------------
 
-figure_1 <- ggplot(
-  figure_1_data,
-  aes(x = time)
-) +
+plot_figure_1 <- function(
+  data,
+  ylim = c(0, 120),
+  title = NULL,
+  show_legend = TRUE
+) {
 
-  geom_ribbon(
-    aes(
-      ymin = lower_bound,
-      ymax = upper_bound
+  # Colours from the colour guideline
+  col_simulated <- "#59C1E1"   # Gard blue
+  col_expected  <- "#002855"   # Navy
+  col_band      <- "#DDEFF3"   # Iceberg blue (probability band)
+
+  old_par <- par(no.readonly = TRUE)
+
+  on.exit(par(old_par))
+
+  par(
+    mar = c(
+      if (show_legend) 6.6 else 4.2,
+      5.4,
+      if (is.null(title)) 0.5 else 2.4,
+      1.8
     ),
-    alpha = 0.20
-  ) +
-
-  geom_line(
-    aes(
-      y = simulated_ship_value,
-      colour = "Simulated ship value"
-    ),
-    linewidth = 0.7
-  ) +
-
-  geom_line(
-    aes(
-      y = expected_ship_value,
-      colour = "Expected ship value"
-    ),
-    linewidth = 1
-  ) +
-
-  scale_x_continuous(
-    breaks = seq(
-      figure_1_input$time,
-      figure_1_input$scrap_time,
-      by = 5
-    )
-  ) +
-
-  # scale_y_continuous(
-  #   labels = function(x) {
-  #     paste0("$", x, "m")
-  #   }
-  # ) +
-
-  scale_y_continuous(
-    limits = c(0, 120),
-    breaks = seq(0, 120, by = 20),
-    minor_breaks = seq(0, 120, by = 10),
-    labels = function(x) paste0("$", x, "m")
-  ) +
-
-  labs(
-    title = "Simulated and Expected Ship Value",
-    subtitle = paste0(
-      figure_1_input$confidence_level * 100,
-      "% probability band under Q"
-    ),
-    x = "Time (years)",
-    y = "Ship value",
-    colour = NULL
-  ) +
-
-  theme_minimal(
-    base_size = 12
-  ) + 
-
-  theme(
-    plot.title = element_text(
-      face = "bold",
-      size = 16
-    ),
-    legend.position = "top",
-    panel.grid.minor = element_blank()
+    mgp = c(2.3, 0.7, 0),
+    cex.axis = 1.15
   )
 
 
-print(figure_1)
+  # ==========================================================
+  # Empty plot
+  # ==========================================================
+
+  plot(
+    NA,
+    xlim = range(data$time),
+    ylim = ylim,
+    xlab = "",
+    ylab = "",
+    xaxs = "i",
+    yaxs = "i",
+    xaxt = "n",
+    yaxt = "n",
+    bty = "l"
+  )
 
 
-# # Create folder if it does not exist
-# dir.create("figures", showWarnings = FALSE)
+  # ==========================================================
+  # Axes
+  # ==========================================================
+
+  x_ticks <- seq(0, 25, by = 5)
+
+  y_ticks <- seq(ylim[1], ylim[2], by = 20)
+
+  axis(side = 1, at = x_ticks)
+
+  axis(side = 2, at = y_ticks, las = 1)
+
+
+  # ==========================================================
+  # Probability band (drawn first, behind the grid lines)
+  # ==========================================================
+
+  polygon(
+    x = c(data$time, rev(data$time)),
+    y = c(data$lower_bound, rev(data$upper_bound)),
+    col = col_band,
+    border = NA
+  )
+
+
+  # ==========================================================
+  # Grid lines (including the ones at the top and right edges)
+  # ==========================================================
+
+  usr <- par("usr")
+
+  segments(
+    x0 = usr[1], x1 = usr[2],
+    y0 = y_ticks,
+    col = "grey90",
+    lwd = 0.5,
+    xpd = TRUE
+  )
+
+  segments(
+    x0 = x_ticks,
+    y0 = usr[3], y1 = usr[4],
+    col = "grey93",
+    lwd = 0.5,
+    xpd = TRUE
+  )
+
+
+  # ==========================================================
+  # Curves
+  # ==========================================================
+
+  lines(
+    data$time,
+    data$simulated_ship_value,
+    col = col_simulated,
+    lwd = 1.8
+  )
+
+  lines(
+    data$time,
+    data$expected_ship_value,
+    col = col_expected,
+    lwd = 2.5
+  )
+
+
+  # ==========================================================
+  # Axis labels and title
+  # ==========================================================
+
+  mtext(
+    "Time (years)",
+    side = 1,
+    line = 2.7,
+    cex = 1.1
+  )
+
+  mtext(
+    "Ship value (USD million)",
+    side = 2,
+    line = 3.7,
+    cex = 1.1
+  )
+
+  if (!is.null(title)) {
+
+    mtext(
+      title,
+      side = 3,
+      line = 0.8,
+      cex = 1.35,
+      font = 1
+    )
+
+  }
+
+
+  # ==========================================================
+  # Legend: one row below the x-axis label
+  # ==========================================================
+
+  if (show_legend) {
+
+    y_legend <- grconvertY(
+      grconvertY(usr[3], "user", "inches") - 4.1 * par("csi"),
+      "inches",
+      "user"
+    )
+
+    legend(
+      x = grconvertX(0.5, "ndc", "user"),
+      y = y_legend,
+      xjust = 0.5,
+      yjust = 1,
+      legend = c(
+        "Simulated ship value   ",
+        "Expected ship value   ",
+        "95% probability band"
+      ),
+      col = c(col_simulated, col_expected, "grey75"),
+      lty = c(1, 1, NA),
+      lwd = c(1.8, 2.5, NA),
+      pch = c(NA, NA, 22),        # square with a thin grey border
+      pt.bg = c(NA, NA, col_band),
+      pt.cex = 2.2,
+      cex = 1,
+      horiz = TRUE,
+      bty = "n",
+      seg.len = 1.8,
+      x.intersp = 0.5,
+      text.width = NA,
+      xpd = NA
+    )
+
+  }
+
+}
+
+
+dir.create("figures", showWarnings = FALSE)
+
+# Preview on screen
+plot_figure_1(
+  figure_1_data,
+  title = "Simulated and expected ship value"
+)
 
 # Save Figure 1 as PDF
-ggsave(
-  filename = "figures/figure_1_ship_value.pdf",
-  plot = figure_1,
-  # device = cairo_pdf,
+pdf(
+  "figures/figure_1_ship_value.pdf",
   width = 8,
-  height = 6
+  height = 5,
+  family = "Times"
 )
+
+plot_figure_1(
+  figure_1_data,
+  title = "Simulated and expected ship value"
+)
+
+dev.off()
 
 # What we observe is that the probability band (not confidence interval) is
 # very wide in the beginning, but narrows down as time progresses. This is
