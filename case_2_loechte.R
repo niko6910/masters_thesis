@@ -758,4 +758,45 @@ min(
   bound_check$with_ext_displaced - bound_check$bound_displaced
 )
 
-# Expected bound_original: -9.857 -1.596 6.665 14.926 23.188 31.449 39.710 47.971
+
+
+
+
+# ============================================================
+# Check: gap between purchase and stopping boundaries
+# at the extension dates t = 5, 6, 7
+# ============================================================
+
+extension_dates <- c(
+  5,
+  6,
+  7
+)
+
+boundaries_at_dates <- function(result) {
+
+  idx <- sapply(
+    extension_dates,
+    function(t) which.min(abs(result$time_grid - t))
+  )
+
+  data.frame(
+    t = extension_dates,
+    purchase = result$exercise_boundary[idx],
+    stopping = result$stop_boundary[idx],
+    gap = result$exercise_boundary[idx] - result$stop_boundary[idx]
+  )
+
+}
+
+# Original strike prices
+print(
+  round(boundaries_at_dates(case_2_with_extension)),
+  row.names = FALSE
+)
+
+# Displaced strike prices
+print(
+  round(boundaries_at_dates(case_2_with_extension_strike)),
+  row.names = FALSE
+)

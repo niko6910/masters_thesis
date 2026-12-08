@@ -124,7 +124,7 @@ fd_results <- lapply(
       option_type = "American",
       I = 1800L,
       J = 10000L,
-      tail_prob = 0.0001
+      tail_prob = 0.00001
     )
 
   }
@@ -239,7 +239,7 @@ fd_table6_results <- lapply(
       option_type = "American",
       I = 1800L,
       J = 10000L,
-      tail_prob = 0.0001
+      tail_prob = 0.00001
     )
 
   }

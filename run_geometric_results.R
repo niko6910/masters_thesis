@@ -831,6 +831,25 @@ print(exp(range(grid_check$Y)))
 
 rm(grid_check)
 
+## (c) Check the probability of being below the lower grid point at maturity
+
+b <- exp(-0.25 * 5)
+# OU
+pnorm(19500, 20000 + b * (2323 - 20000), sqrt(5000^2 / 0.5 * (1 - b^2)))
+# GMR
+m <- b * log(2323) + (1 - b) * model_par_g$theta_hat_star
+v <- model_par_g$sigma_hat^2 / 0.5 * (1 - b^2)
+pnorm(log(19500), m, sqrt(v))
+
+## (d) Check the probability of being above the upper grid point at maturity
+
+b <- exp(-0.25 * 5)
+mo <- 20000 + b * (28000 - 20000); so <- sqrt(5000^2 / 0.5 * (1 - b^2))
+m <- b * log(28000) + (1 - b) * model_par_g$theta_hat_star
+v <- model_par_g$sigma_hat^2 / 0.5 * (1 - b^2)
+pnorm(c(19500, 10000), mo, so)          # OU: 0.340, 0.035
+pnorm(log(c(19500, 10000)), m, sqrt(v)) # GMR: 0.404, 0.012
+
 
 
 # ============================================================
