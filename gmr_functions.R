@@ -1,8 +1,7 @@
 # ============================================================
-# Geometric mean-reversion model functions
-# Reusable functions for valuation under geometric mean reversion
+# GMR model: parameter matching and expected freight rates
+# (Sections 7.1-7.3). Sourced by all gmr_*.R scripts.
 # ============================================================
-
 
 # ------------------------------------------------------------
 # match_geometric_parameters

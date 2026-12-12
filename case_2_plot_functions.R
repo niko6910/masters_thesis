@@ -1,11 +1,7 @@
 # ============================================================
-# Plotting functions for Case 2 (used for both OU and GMR)
-#
-# source("case_2_plot_functions.R") in case_2_loechte.R and
-# case_2_geometric.R. Each plot is saved as its own pdf with
-# pdf(), as for Case 1.
+# Plotting functions for Case 2 (Figures 6.2 and 7.4).
+# Sourced by ou_case_2.R and gmr_case_2.R.
 # ============================================================
-
 
 # ============================================================
 # Critical freight-rate curves for Case 2

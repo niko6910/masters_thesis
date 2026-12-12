@@ -1,9 +1,6 @@
 # ============================================================
-# Plotting function for Case 1 (used for both OU and GMR)
-#
-# source("case_1_plot_functions.R") in case_1_loechte.R and
-# case_1_geometric.R. Each plot is saved as its own pdf with
-# pdf(), as for Case 2.
+# Plotting function for Case 1 (Figures 6.1 and 7.3).
+# Sourced by ou_case_1.R and gmr_case_1.R.
 # ============================================================
 
 

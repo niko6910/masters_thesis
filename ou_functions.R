@@ -1,8 +1,9 @@
 # ============================================================
-# Løchte & De Giovanni replication functions
-# Reusable functions used by the replication and finite-difference scripts
+# OU model: closed-form functions (Sections 3–4)
+# Freight earnings, ship values, fair T/C rates, existing T/Cs
+# and the European purchase option. Sourced by ou_simple_claims.R
+# and ou_finite_differences.R.
 # ============================================================
-
 # ------------------------------------------------------------
 # A_func
 # ------------------------------------------------------------

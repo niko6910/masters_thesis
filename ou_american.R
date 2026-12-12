@@ -1,8 +1,12 @@
 # ============================================================
-# Run finite-difference examples from Løchte & De Giovanni
+# American T/C-POP under the OU model (Section 5)
+# Figure 5.2 and Table 5.1 (American and European values)
 # ============================================================
 
 # source("finite_differences_functions.R")
+
+dir.create("figures", showWarnings = FALSE, recursive = TRUE
+
 source("ou_finite_differences.R")
 
 library(beepr)

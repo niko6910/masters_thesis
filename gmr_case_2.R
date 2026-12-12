@@ -1,13 +1,15 @@
 # ============================================================
-# Case 2 from Løchte & De Giovanni under geometric mean reversion
-# Same structure as case_2_loechte_v3.R (arithmetic OU)
+# Case 2 under GMR (Section 7.6 and Appendix E)
+# Figure 7.4, Table 7.6 and Table E.1. Same structure as
+# ou_case_2.R.
 # ============================================================
+
+dir.create("figures", showWarnings = FALSE, recursive = TRUE
 
 source("gmr_functions.R")
 source("gmr_finite_differences.R")
 
 library(beepr)
-
 
 # ============================================================
 # Plotting function: critical freight-rate curves for Case 2

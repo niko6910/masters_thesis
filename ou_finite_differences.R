@@ -1,23 +1,10 @@
 # ============================================================
-# Optimized Finite Difference Method for American T/C-POP
-# Løchte & De Giovanni
-#
-# This version is mathematically equivalent to the original
-# implementation, but avoids repeatedly constructing and solving
-# a large dense matrix.
-#
-# Main changes:
-#   1. The freight-rate grid is created vectorially.
-#   2. Coefficients that do not depend on time are calculated once.
-#   3. The finite-difference matrix is stored as a sparse matrix.
-#   4. The sparse matrix is factorized once and reused at every
-#      backward time step.
-#   5. Interior right-hand-side calculations are vectorized.
-#   6. Terminal and early-exercise calculations are vectorized.
-#
-# The full output matrices are still retained so that the existing
-# diagnostics and plots in run_finite_differences_loechte.R can be
-# used without changing their structure.
+# OU model: Crank-Nicolson finite-difference solver (Sections 2.2, 5.2)
+# American and Bermudan T/C-POPs, including lock-up period and
+# extension dates (Case 2). The matrix is sparse and factorised
+# once. use_loechte_C3 = TRUE uses the upper-boundary signs as
+# printed in Jørgensen and De Giovanni (2010), eq. (C.3); see
+# Appendix C.
 # ============================================================
 
 source("ou_functions.R")

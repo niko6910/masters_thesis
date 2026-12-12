@@ -1,22 +1,20 @@
 # ============================================================
-# Case 1: numerical checks behind Sections 10.3, 10.4 and
-# Appendix app:case1_boundary
-#
-# Uses only existing functions from
-#   finite_differences_functions_optimized.R  (finite_difference_tc_pop)
-#   loechte_functions.R                       (ship_value_func, A_func,
-#                                              V_flow_func, make_table_4)
+# Case 1 under the OU model: numerical checks (Sections 6.1.3,
+# 6.1.4 and Appendix C)
 #
 # Sections:
 #   0. Setup and helpers
-#   1. Boundary experiment: 2 grids x 2 sign versions (Appendix)
-#   2. European FD vs closed form (10.4, "second check")
-#   3. Buy-at-t=5 value, lower bound and violations (10.3/10.4)
-#   4. Constant Bermudan-European gap, eq:case1_gap (10.4)
-#   5. Slope per USD 5,000 (10.4)
-#   6. Exercise behaviour, original strikes (10.3)
-#   7. Exercise behaviour, higher strikes (10.3)
-#   8. Wide grid: where G_10 turns negative (10.3 footnote)
+#   1. Boundary experiment: 2 grids x 2 sign versions
+#      (Table 6.2, Table C.1)
+#   2. European FD vs closed form (Section 6.1.4)
+#   3. Buy-at-t=5 value (6.3), lower bound and the published
+#      values below it (Table 6.3)
+#   4. Constant Bermudan-European gap, eq. (6.4)
+#   5. Slope per USD 5,000 (Section 6.1.4)
+#   6. Exercise behaviour, original strikes, eq. (6.2)
+#   7. Exercise behaviour, higher strikes (Section 6.1.3)
+#   8. Wide grid: where the net gain at t = 10 turns negative
+#      (footnote 7)
 #
 # Sections 1 and 8 are slow (many large FD runs). Set the flags
 # below to FALSE to skip them.

@@ -1,12 +1,7 @@
 # ============================================================
 # Critical freight-rate curves for the American T/C-POP
-# (used for both OU and GMR)
-#
-# source("american_plot_functions.R") in
-# run_finite_differences_loechte.R and run_geometric_results.R.
-# Same design as the Case 1 and Case 2 plots: title above the
-# plot, one-row legend below the x-axis label, colours from the
-# colour guideline.
+# (Figures 5.2 and 7.2). Sourced by ou_american.R and
+# gmr_simple_claims_american.R.
 # ============================================================
 
 plot_exercise_boundaries <- function(

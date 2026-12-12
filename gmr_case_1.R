@@ -1,6 +1,6 @@
 # ============================================================
-# Case 1 from Løchte & De Giovanni
-# Bermudan T/C-POP under geometric mean reversion
+# Case 1 under GMR (Section 7.5)
+# Figure 7.3, Table 7.4 (matched parameters) and Table 7.5
 # ============================================================
 
 source("gmr_functions.R")

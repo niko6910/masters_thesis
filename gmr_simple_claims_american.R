@@ -1,5 +1,8 @@
 # ============================================================
-# Geometric mean reversion: Løchte & De Giovanni comparisons
+# Simple claims and the American T/C-POP under GMR
+# (Sections 7.2-7.4)
+# Table 7.1, Figure 7.1, Figure 7.2, Tables 7.2 and 7.3, and the
+# band (7.13) in Section 7.2.1
 # ============================================================
 
 source("gmr_functions.R")

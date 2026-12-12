@@ -1,6 +1,8 @@
 # ============================================================
-# Løchte & De Giovanni replication setup
-# Reproducing Tables 1-5 and Figure 1
+# Simple claims under the OU model (Section 4)
+# Tables 4.1-4.4, Table B.1 and Figure 4.1
+# (table_1 = Table 4.2, table_2 = Table B.1, table_3 = Table 4.1,
+#  table_4 = Table 4.3, table_5 = Table 4.4)
 # ============================================================
 
 # Load reusable valuation and replication functions

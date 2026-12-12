@@ -1,11 +1,10 @@
 # ============================================================
-# Optimized Finite Difference Method for geometric T/C-POPs
-# Counterpart to finite_differences_functions_optimized.R
+# GMR model: Crank-Nicolson finite-difference solver (Sections 7.1, 7.3.1)
+# The grid is equally spaced in y = ln x. The ship value is
+# computed on the same grid with Crank-Nicolson, rolled back
+# from the scrap date to the contract maturity and then alongside
+# the contract to t = 0. Counterpart to ou_finite_differences.R.
 # ============================================================
-# The same Y grid is used for ship and contract. Ship values
-# are calculated using CN, NEVER quadrature/integrate().
-# The ship PDE is rolled back from scrap to option maturity and
-# then alongside the contract PDE to time 0.
 
 source("gmr_ship_value.R")
 

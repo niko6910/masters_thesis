@@ -1,6 +1,7 @@
 # ============================================================
-# Case 1 from Løchte & De Giovanni
-# Bermudan-style T/C-POP
+# Case 1 under the OU model (Section 6.1)
+# Bermudan T/C-POP: Figure 6.1 and the check of the
+# continuation value at t = 10 in Section 6.1.2
 # ============================================================
 
 source("ou_finite_differences.R") 
