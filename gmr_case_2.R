@@ -3,8 +3,8 @@
 # Same structure as case_2_loechte_v3.R (arithmetic OU)
 # ============================================================
 
-source("geometric_functions.R")
-source("finite_differences_functions_geometric.R")
+source("gmr_functions.R")
+source("gmr_finite_differences.R")
 
 library(beepr)
 

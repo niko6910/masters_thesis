@@ -4,7 +4,7 @@
 # ============================================================
 
 # Load reusable valuation and replication functions
-source("loechte_functions.R")
+source("ou_functions.R")
 
 # ------------------------------------------------------------
 # Model parameters

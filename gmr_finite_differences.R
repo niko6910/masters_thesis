@@ -7,7 +7,7 @@
 # The ship PDE is rolled back from scrap to option maturity and
 # then alongside the contract PDE to time 0.
 
-source("geometric_ship_cn.R")
+source("gmr_ship_value.R")
 
 # ------------------------------------------------------------
 # Strike and fixed-rate helpers (same as arithmetic OU)

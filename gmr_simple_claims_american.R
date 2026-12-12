@@ -2,8 +2,8 @@
 # Geometric mean reversion: Løchte & De Giovanni comparisons
 # ============================================================
 
-source("geometric_functions.R")
-source("finite_differences_functions_geometric.R")
+source("gmr_functions.R")
+source("gmr_finite_differences.R")
 
 
 # ============================================================

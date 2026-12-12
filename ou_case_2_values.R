@@ -15,7 +15,7 @@
 # ============================================================
 
 source(
-  "finite_differences_functions_optimized.R"
+  "ou_finite_differences.R"
 )
 
 library(beepr)

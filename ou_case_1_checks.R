@@ -22,7 +22,7 @@
 # below to FALSE to skip them.
 # ============================================================
 
-source("finite_differences_functions_optimized.R")
+source("ou_finite_differences.R")
 
 run_boundary_experiment <- TRUE
 run_wide_grid_check     <- TRUE

@@ -3,7 +3,7 @@
 # ============================================================
 
 # source("finite_differences_functions.R")
-source("finite_differences_functions_optimized.R")
+source("ou_finite_differences.R")
 
 library(beepr)
 
@@ -300,137 +300,6 @@ plot_case_2_boundaries(
 
 dev.off()
 
-
-
-
-
-# ============================================================
-# Recreate Figure 9
-# ============================================================
-
-# Extension stopping points
-stop_idx <- which(
-  !is.na(case_2_with_extension_kappa_025$stop_boundary)
-)
-
-stop_times <- case_2_with_extension_kappa_025$time_grid[
-  stop_idx
-]
-
-stop_values <- case_2_with_extension_kappa_025$stop_boundary[
-  stop_idx
-]
-
-
-
-
-
-
-pdf(
-  "figures/critical_freight_rate_extension_options_lower_boundary.pdf",
-  width = 8,
-  height = 7
-)
-
-
-# Blank plotting area first
-plot(
-  NA,
-  xlim = c(0, 8),
-  ylim = c(-12000, -5000),
-  xlab = "Time (years)",
-  ylab = "Freight rate (daily)",
-  main = paste(
-    "Critical freight rate curves for American-style T/C-POP",
-    "with lockup period and extension options",
-    sep = "\n"
-  ),
-  xaxt = "n",
-  yaxt = "n"
-)
-
-
-# Subtle grid behind everything
-grid(
-  nx = 8,
-  ny = NULL,
-  lty = 1,
-  lwd = 0.5,
-  col = "grey90"
-)
-
-
-# Axes
-axis(
-  side = 1,
-  at = 0:8
-)
-
-axis(
-  side = 2,
-  at = seq(
-    -12000,
-    -5000,
-    by = 1000
-  ),
-  las = 1
-)
-
-
-# ------------------------------------------------------------
-# Upper curve:
-# Actual contract with extension options
-# ------------------------------------------------------------
-
-lines(
-  case_2_with_extension_kappa_025$time_grid,
-  case_2_with_extension_kappa_025$exercise_boundary,
-  lwd = 2.2,
-  col = "#8DB6D9"
-)
-
-
-# ------------------------------------------------------------
-# Lower curve:
-# Same contract without extension options
-# ------------------------------------------------------------
-
-lines(
-  case_2_without_extension_kappa_025$time_grid,
-  case_2_without_extension_kappa_025$exercise_boundary,
-  lwd = 2.2,
-  col = "#D8A7B1",
-  lty = 2
-)
-
-
-# ------------------------------------------------------------
-# Line at t = 3, where American exercise is allowed
-# ------------------------------------------------------------
-
-abline(
-  v = 3,
-  lty = 2,
-  col = "grey60"
-)
-
-
-# # ------------------------------------------------------------
-# # Lower boundary of the freight-rate grid
-# # ------------------------------------------------------------
-
-# abline(
-#   h = case_2_with_extension$x_min,
-#   lty = 2,
-#   lwd = 1.2,
-#   col = "black"
-# )
-
-
-box()
-
-
-dev.off()
 
 
 

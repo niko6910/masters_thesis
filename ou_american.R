@@ -3,7 +3,7 @@
 # ============================================================
 
 # source("finite_differences_functions.R")
-source("finite_differences_functions_optimized.R")
+source("ou_finite_differences.R")
 
 library(beepr)
 
