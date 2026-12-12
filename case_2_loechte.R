@@ -304,67 +304,6 @@ dev.off()
 
 
 
-
-# ============================================================
-# Case 2 WITH extension options but kappa = 0.25
-# ============================================================
-
-model_par_kappa_025 <- model_par
-
-model_par_kappa_025$kappa <- 0.25
-
-case_2_with_extension_input_kappa_025 <- case_2_input
-case_2_with_extension_input_kappa_025$extension_times <- c(3, 4, 5, 6, 7)
-
-case_2_with_extension_kappa_025 <- finite_difference_tc_pop(
-  
-  tc_rate_func = tc_rate_func,
-
-  strike_func = strike_func,
-
-  table_input = case_2_with_extension_input_kappa_025,
-
-  model_par = model_par_kappa_025,
-
-  option_type = "American",
-
-  I = 2880L,
-
-  J = 10000L,
-
-  tail_prob = 0.00001
-)
-
-
-# ============================================================
-# Case 2 WITHOUT extension options but kappa = 0.25
-# ============================================================
-
-case_2_without_extension_input_kappa_025 <- case_2_input
-
-case_2_without_extension_input_kappa_025$extension_times <- NULL
-
-case_2_without_extension_kappa_025 <- finite_difference_tc_pop(
-
-  tc_rate_func = tc_rate_func,
-
-  strike_func = strike_func,
-
-  table_input = case_2_without_extension_input_kappa_025,
-
-  model_par = model_par_kappa_025,
-
-  option_type = "American",
-
-  I = 2880L,
-
-  J = 10000L,
-
-  tail_prob = 0.00001
-)
-
-beep(sound = 4)
-
 # ============================================================
 # Recreate Figure 9
 # ============================================================
