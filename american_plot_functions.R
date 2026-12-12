@@ -14,8 +14,14 @@ plot_exercise_boundaries <- function(
   ylim = c(0, 50000),
   title = NULL,
   show_y_label = TRUE,
-  show_legend = TRUE
+  show_legend = TRUE,
+  continuation = c("tint", "stripes", "none"),
+  tint_alpha = 0.11,       # opacity of the tint (continuation = "tint")
+  stripe_density = 8,      # stripes per inch (continuation = "stripes")
+  stripe_alpha = 0.45      # opacity of the stripes
 ) {
+
+  continuation <- match.arg(continuation)
 
   # ============================================================
   # Plot settings
@@ -125,6 +131,73 @@ plot_exercise_boundaries <- function(
     lwd = 0.5,
     xpd = TRUE
   )
+
+
+  # ============================================================
+  # Continuation regions, in the colour of each curve
+  # ============================================================
+  # Each curve shades only the band between itself and the
+  # nearest curve below it (or the x-axis), so the bands never
+  # overlap. The full continuation region of a rate is still
+  # everything below its curve. Drawn before the curves so the
+  # curves sit on top.
+
+  if (continuation != "none") {
+
+    # All boundaries on the time grid of the first curve,
+    # infinite values clipped to the top, NA kept as NA
+    t_grid <- fd_results[[1]]$time_grid
+
+    b_mat <- sapply(fd_results, function(res) {
+      b <- res$exercise_boundary
+      b[is.infinite(b)] <- ylim[2]
+      b <- pmin(pmax(b, ylim[1]), ylim[2])
+      if (identical(res$time_grid, t_grid)) b
+      else approx(res$time_grid, b, xout = t_grid, rule = 2)$y
+    })
+
+    b_mat <- matrix(b_mat, nrow = length(t_grid))
+
+    for (i in seq_along(fd_results)) {
+
+      upper <- b_mat[, i]
+
+      # Highest of the other curves that lies below this one
+      lower <- rep(ylim[1], length(t_grid))
+      for (j in seq_along(fd_results)[-i]) {
+        below <- !is.na(b_mat[, j]) & b_mat[, j] < upper
+        lower[below] <- pmax(lower[below], b_mat[below, j])
+      }
+
+      keep <- !is.na(upper)
+      x <- t_grid[keep]
+      poly_x <- c(x, rev(x))
+      poly_y <- c(upper[keep], rev(lower[keep]))
+
+      if (continuation == "tint") {
+
+        polygon(
+          poly_x, poly_y,
+          col = adjustcolor(curve_cols[i], alpha.f = tint_alpha),
+          border = NA
+        )
+
+      } else {
+
+        polygon(
+          poly_x, poly_y,
+          density = stripe_density,
+          angle = 45,
+          col = adjustcolor(curve_cols[i], alpha.f = stripe_alpha),
+          border = NA,
+          lwd = 0.5
+        )
+
+      }
+
+    }
+
+  }
 
 
   # ============================================================

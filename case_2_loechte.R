@@ -800,3 +800,47 @@ print(
   round(boundaries_at_dates(case_2_with_extension_strike)),
   row.names = FALSE
 )
+
+
+
+# ============================================================
+# Boundaries at given dates (same helper as in the GMR script)
+# ============================================================
+
+boundary_at <- function(result, t) {
+  i <- which.min(abs(result$time_grid - t))
+  c(exercise = result$exercise_boundary[i],
+    stop = result$stop_boundary[i])
+}
+
+# Original strikes (check: 6,436 / 917 at t = 3, stop 2,359 at t = 5)
+boundary_at(case_2_with_extension, 3)
+boundary_at(case_2_without_extension, 3)
+boundary_at(case_2_with_extension, 5)
+
+
+# ============================================================
+# Displaced strikes, WITH extension options
+# ============================================================
+
+new_strike_usd <- (strike_jpy + 1.7e9) / usd_jpy
+
+new_strike_func <- function(t) {
+  new_strike_usd[1] + (new_strike_usd[6] - new_strike_usd[1]) * ((t - 3) / (8 - 3))
+}
+
+case_2_with_extension_strike <- finite_difference_tc_pop(
+  tc_rate_func = tc_rate_func,
+  strike_func = new_strike_func,
+  table_input = case_2_with_extension_input,
+  model_par = model_par,
+  option_type = "American",
+  I = 2880L,
+  J = 10000L,
+  tail_prob = 0.00001
+)
+
+# The number for Table D.1 (currently 15,000) and a check of the
+# stopping boundary (should be 6,466 at t = 5)
+boundary_at(case_2_with_extension_strike, 3)
+boundary_at(case_2_with_extension_strike, 5)

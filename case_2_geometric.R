@@ -606,3 +606,174 @@ pnorm(1000, mean = exp(-0.1) * 3000 + (1 - exp(-0.1)) * 9000,
 # GMR
 pnorm(log(1000), mean = exp(-0.1) * log(3000) + (1 - exp(-0.1)) * 8.731373,
       sd = sqrt(0.2733522^2 / 0.1 * (1 - exp(-0.2))))     # about 0.001
+
+
+
+
+
+# ============================================================
+# Robustness check: local volatility matching
+#
+# sigma_hat = sigma / theta*  (the GMR volatility equals the OU
+# volatility at the long-run mean), with theta_hat_star chosen
+# so that the long-run MEAN is still matched (7.9):
+#   theta_hat_star = log(theta*) - sigma_hat^2 / (4 kappa)
+# The long-run variance is then no longer matched.
+# ============================================================
+
+model_par_loc <- model_par_g
+
+model_par_loc$sigma_hat <- 3000 / 9000
+
+model_par_loc$theta_hat_star <-
+  log(9000) - model_par_loc$sigma_hat^2 / (4 * model_par_loc$kappa_hat)
+
+model_par_loc$sigma_hat         # expected: 0.3333
+model_par_loc$theta_hat_star    # expected: 8.5494
+
+
+# Same settings as the main runs above
+run_case_2_loc <- function(strike_function, extension) {
+
+  input <- case_2_input
+
+  if (!extension) {
+    input$extension_times <- NULL
+  }
+
+  finite_difference_tc_pop_g(
+    tc_rate_func = tc_rate_func,
+    strike_func = strike_function,
+    table_input = input,
+    model_par = model_par_loc,
+    option_type = "American",
+    I = 2880L,
+    J = 10000L,
+    I_ship = 1200L,
+    tail_prob = 0.00001
+  )
+
+}
+
+loc_with_original     <- run_case_2_loc(strike_func, extension = TRUE)
+loc_without_original  <- run_case_2_loc(strike_func, extension = FALSE)
+loc_with_displaced    <- run_case_2_loc(new_strike_func, extension = TRUE)
+loc_without_displaced <- run_case_2_loc(new_strike_func, extension = FALSE)
+
+beep(sound = 4)
+
+# Grid range (wider than before because of the larger variance)
+loc_with_original$x_min
+loc_with_original$x_max
+
+
+# ------------------------------------------------------------
+# (1) Critical freight rates and stopping boundaries
+#     long-run matched (lr) vs local volatility matched (loc)
+# ------------------------------------------------------------
+
+check_times <- c(3, 5, 6, 7)
+
+boundary_compare <- data.frame(
+
+  time = check_times,
+
+  purchase_with_orig_lr  = sapply(check_times, function(t) boundary_at(case_2_with_extension, t)["exercise"]),
+  purchase_with_orig_loc = sapply(check_times, function(t) boundary_at(loc_with_original, t)["exercise"]),
+
+  purchase_without_orig_lr  = sapply(check_times, function(t) boundary_at(case_2_without_extension, t)["exercise"]),
+  purchase_without_orig_loc = sapply(check_times, function(t) boundary_at(loc_without_original, t)["exercise"]),
+
+  stop_orig_lr  = sapply(check_times, function(t) boundary_at(case_2_with_extension, t)["stop"]),
+  stop_orig_loc = sapply(check_times, function(t) boundary_at(loc_with_original, t)["stop"]),
+
+  purchase_with_disp_lr  = sapply(check_times, function(t) boundary_at(case_2_with_extension_strike, t)["exercise"]),
+  purchase_with_disp_loc = sapply(check_times, function(t) boundary_at(loc_with_displaced, t)["exercise"]),
+
+  stop_disp_lr  = sapply(check_times, function(t) boundary_at(case_2_with_extension_strike, t)["stop"]),
+  stop_disp_loc = sapply(check_times, function(t) boundary_at(loc_with_displaced, t)["stop"])
+
+)
+
+print(round(boundary_compare), row.names = FALSE)
+
+# OU for comparison: t = 3 purchase 6,436 with / 917 without (original),
+# stopping 2,359 / 2,377 / 2,395 (original), 6,466 / 6,682 / 6,940 (displaced)
+
+
+# ------------------------------------------------------------
+# (2) Contract values (Table 7.7 layout) under local matching
+# ------------------------------------------------------------
+
+table_8_loc <- data.frame(
+
+  X0 = table_8_spot_rates,
+
+  with_ext_original     = value_at_spot(loc_with_original),
+  without_ext_original  = value_at_spot(loc_without_original),
+
+  with_ext_displaced    = value_at_spot(loc_with_displaced),
+  without_ext_displaced = value_at_spot(loc_without_displaced)
+
+)
+
+print(round(table_8_loc, 3), row.names = FALSE)
+
+
+# ------------------------------------------------------------
+# (3) Value of the right to walk away: OU vs GMR lr vs GMR loc
+# ------------------------------------------------------------
+
+walk_away_compare <- data.frame(
+
+  X0 = table_8_spot_rates,
+
+  orig_lr  = value_at_spot(case_2_with_extension) - value_at_spot(case_2_without_extension),
+  orig_loc = value_at_spot(loc_with_original)     - value_at_spot(loc_without_original),
+
+  disp_lr  = value_at_spot(case_2_with_extension_strike) - value_at_spot(case_2_without_extension_strike),
+  disp_loc = value_at_spot(loc_with_displaced)           - value_at_spot(loc_without_displaced)
+
+)
+
+print(round(walk_away_compare, 3), row.names = FALSE)
+
+# OU for comparison: original 2.751 (2,500), 1.573 (5,000), 0.004 (20,000);
+#                    displaced 5.827 (2,500), 2.006 (10,000), 0.147 (20,000)
+
+
+# ------------------------------------------------------------
+# (4) Lower bound from buying at t = 3, with the local-matched
+#     ship value (every value should be >= its bound)
+# ------------------------------------------------------------
+
+buy_at_3_loc <- function(strike_function) {
+
+  (
+    ship_value_g_func(
+      X = table_8_spot_rates,
+      time = 0,
+      scrap_time = 25,
+      model_par = model_par_loc
+    ) -
+      pv_lockup_payments -
+      exp(-3 * r) * strike_function(3)
+  ) / 1e6
+
+}
+
+min(
+  table_8_loc$without_ext_original  - buy_at_3_loc(strike_func),
+  table_8_loc$with_ext_original     - buy_at_3_loc(strike_func),
+  table_8_loc$without_ext_displaced - buy_at_3_loc(new_strike_func),
+  table_8_loc$with_ext_displaced    - buy_at_3_loc(new_strike_func)
+)
+
+
+# ------------------------------------------------------------
+# (5) Volatility at a freight rate of 3,000 under each matching
+# ------------------------------------------------------------
+
+c(OU = 3000,
+  GMR_lr  = model_par_g$sigma_hat   * 3000,    # about 820
+  GMR_loc = model_par_loc$sigma_hat * 3000)    # 1,000
