@@ -5,7 +5,7 @@
 
 # source("finite_differences_functions.R")
 
-dir.create("figures", showWarnings = FALSE, recursive = TRUE
+dir.create("figures", showWarnings = FALSE, recursive = TRUE)
 
 source("ou_finite_differences.R")
 
@@ -339,3 +339,56 @@ table_6_european <- round(
 )
 
 print(table_6_european)
+
+
+
+
+
+
+
+
+# ============================================================
+# Convergence test: American T/C-POP, refining the time grid
+# ============================================================
+
+conv_rate <- 20000                           # contracted T/C rate
+conv_spot <- 10000                           # initial freight rate
+conv_I    <- c(450L, 900L, 1800L, 3600L, 7200L)
+
+conv_values <- sapply(
+  conv_I,
+  function(n_steps) {
+
+    result <- finite_difference_tc_pop(
+      tc_rate_func = make_constant_tc_rate_func(fixed_rate = conv_rate),
+      strike_func = strike_func,
+      table_input = table_6_input,
+      model_par = model_par,
+      option_type = "American",
+      I = n_steps,
+      J = 10000L,
+      tail_prob = 0.00001
+    )
+
+    # Only keep the time-0 value, since value_matrix is large
+    approx(
+      x = result$X,
+      y = result$value_matrix[1, ],
+      xout = conv_spot
+    )$y
+
+  }
+)
+
+conv_change <- c(NA, diff(conv_values))
+
+convergence_table <- data.frame(
+  time_steps = conv_I,
+  value_musd = sprintf("%.6f", conv_values / 1e6),
+  change_usd = round(conv_change, 1),
+
+  # Previous change / this change: about 2 means first order in dt
+  ratio = round(c(NA, head(conv_change, -1) / tail(conv_change, -1)), 2)
+)
+
+print(convergence_table, row.names = FALSE)

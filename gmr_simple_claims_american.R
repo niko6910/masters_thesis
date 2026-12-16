@@ -1156,3 +1156,318 @@ for (tau in horizons_fig) {
 #   Horizon 5 : 14059 and 27978 | at theta*: 242 | at 5,000: -2095
 #   Horizon 10: 13944 and 27758 | at theta*:  89 | at 5,000:  -841
 
+
+
+
+
+
+
+
+
+
+
+
+
+# ============================================================
+# TEST
+# Figure: GMR vs OU when the models are matched at a finite
+# horizon H instead of in the long run
+#
+# For each current freight rate x, the GMR parameters are chosen
+# such that the mean and variance of X(H) are the same as under OU:
+#   v_H        = log(1 + Var_OU(H) / E_OU(H)^2)
+#   s          = v_H / (2 (1 - B_H^2))
+#   m_tilde_H  = log(E_OU(H)) - v_H / 2
+#   theta_g    = (m_tilde_H - B_H log x) / (1 - B_H)
+# Then E_GMR(T) = exp{ B log x + (1 - B) theta_g + s (1 - B^2) }.
+# Each x therefore has its own GMR model.
+# ============================================================
+
+kappa_fig  <- 0.25
+theta_fig  <- 20000
+sigma_fig  <- 5000
+
+H_match    <- 10          # matching horizon (years)
+
+
+# ------------------------------------------------------------
+# Expected freight rates
+# ------------------------------------------------------------
+
+expected_ou <- function(x, tau) {
+  B <- exp(-kappa_fig * tau)
+  theta_fig + B * (x - theta_fig)
+}
+
+variance_ou <- function(tau) {
+  B <- exp(-kappa_fig * tau)
+  sigma_fig^2 / (2 * kappa_fig) * (1 - B^2)
+}
+
+# GMR parameters matched at horizon H, for each x
+match_gmr <- function(x, H = H_match) {
+  B_H     <- exp(-kappa_fig * H)
+  m_H     <- expected_ou(x, H)
+  v_H     <- log(1 + variance_ou(H) / m_H^2)
+  s       <- v_H / (2 * (1 - B_H^2))
+  m_til_H <- log(m_H) - v_H / 2
+  theta_g <- (m_til_H - B_H * log(x)) / (1 - B_H)
+  list(s = s, theta_g = theta_g, sigma_g = sqrt(4 * kappa_fig * s))
+}
+
+expected_gmr_H <- function(x, tau, H = H_match) {
+  p <- match_gmr(x, H)
+  B <- exp(-kappa_fig * tau)
+  exp(B * log(x) + (1 - B) * p$theta_g + p$s * (1 - B^2))
+}
+
+difference_H <- function(x, tau, H = H_match) {
+  expected_gmr_H(x, tau, H) - expected_ou(x, tau)
+}
+
+
+# ------------------------------------------------------------
+# Colours from the colour guideline
+# ------------------------------------------------------------
+
+col_navy      <- "#002855"
+col_gard_blue <- "#59C1E1"
+col_orange    <- "#FF9B14"
+col_maroon    <- "#CD2D50"
+
+
+# ------------------------------------------------------------
+# Shared plot settings (as in the original script, with the
+# x-axis label and the vertical dashed line as arguments)
+# ------------------------------------------------------------
+
+setup_fig <- function(xlim, ylim, ylab, xlab, vline,
+                      title = NULL, zero_line = FALSE) {
+
+  par(
+    mar = c(
+      6.6,
+      6.0,
+      if (is.null(title)) 0.5 else 2.4,
+      1.8
+    ),
+    mgp = c(2.3, 0.7, 0),
+    cex.axis = 1.15
+  )
+
+  plot(
+    NA,
+    xlim = xlim,
+    ylim = ylim,
+    xlab = "",
+    ylab = "",
+    xaxs = "i",
+    yaxs = "i",
+    xaxt = "n",
+    yaxt = "n",
+    bty = "l"
+  )
+
+  x_ticks <- pretty(xlim, n = 8)
+  x_ticks <- x_ticks[x_ticks >= xlim[1] & x_ticks <= xlim[2]]
+
+  y_ticks <- pretty(ylim, n = 7)
+  y_ticks <- y_ticks[y_ticks >= ylim[1] & y_ticks <= ylim[2]]
+
+  axis(
+    side = 1,
+    at = x_ticks,
+    labels = format(x_ticks, big.mark = ",", scientific = FALSE, trim = TRUE)
+  )
+
+  axis(
+    side = 2,
+    at = y_ticks,
+    labels = format(y_ticks, big.mark = ",", scientific = FALSE, trim = TRUE),
+    las = 1
+  )
+
+  usr <- par("usr")
+
+  segments(
+    x0 = usr[1], x1 = usr[2],
+    y0 = y_ticks,
+    col = "grey90",
+    lwd = 0.5,
+    xpd = TRUE
+  )
+
+  segments(
+    x0 = x_ticks,
+    y0 = usr[3], y1 = usr[4],
+    col = "grey93",
+    lwd = 0.5,
+    xpd = TRUE
+  )
+
+  if (zero_line) {
+    abline(h = 0, col = "grey65", lwd = 1)
+  }
+
+  abline(v = vline, col = "grey65", lty = 2, lwd = 1)
+
+  mtext(xlab, side = 1, line = 2.7, cex = 1.1)
+  mtext(ylab, side = 2, line = 4.3, cex = 1.1)
+
+  if (!is.null(title)) {
+    mtext(title, side = 3, line = 0.8, cex = 1.35, font = 1)
+  }
+
+}
+
+
+legend_below <- function(legend, col, lty, lwd = 2.5) {
+
+  usr <- par("usr")
+
+  y_legend <- grconvertY(
+    grconvertY(usr[3], "user", "inches") - 4.1 * par("csi"),
+    "inches",
+    "user"
+  )
+
+  legend(
+    x = grconvertX(0.5, "ndc", "user"),
+    y = y_legend,
+    xjust = 0.5,
+    yjust = 1,
+    legend = legend,
+    col = col,
+    lty = lty,
+    lwd = lwd,
+    cex = 1,
+    horiz = TRUE,
+    bty = "n",
+    seg.len = 2.2,
+    x.intersp = 0.5,
+    text.width = NA,
+    xpd = NA
+  )
+
+}
+
+
+# ------------------------------------------------------------
+# (a) GMR minus OU against the current freight rate
+#     (the difference is zero at the matching horizon itself)
+# ------------------------------------------------------------
+
+x_fig <- seq(5000, 40000, by = 100)
+
+horizons_fig <- c(5, 15, 25)
+
+horizon_cols <- c(
+  col_gard_blue,   # 5 years
+  col_navy,        # 15 years
+  col_maroon       # 25 years
+)
+
+pdf(
+  "figures/gmr_matched_H_difference_x.pdf",
+  width = 8,
+  height = 5,
+  family = "Times"
+)
+
+setup_fig(
+  xlim = c(5000, 40000),
+  ylim = c(-2000, 1500),
+  ylab = "GMR minus OU (USD/day)",
+  xlab = expression(paste("Current freight rate ", italic(x), " (USD/day)")),
+  vline = theta_fig,
+  title = paste0("Difference between GMR and OU, matched at ", H_match, " years"),
+  zero_line = TRUE
+)
+
+for (i in seq_along(horizons_fig)) {
+
+  lines(
+    x_fig,
+    difference_H(x_fig, horizons_fig[i]),
+    col = horizon_cols[i],
+    lwd = 2.5,
+    lty = 1
+  )
+
+}
+
+legend_below(
+  legend = paste(horizons_fig, "years"),
+  col = horizon_cols,
+  lty = c(1, 1, 1)
+)
+
+dev.off()
+
+
+# ------------------------------------------------------------
+# (b) Expected freight rate at one horizon against the current
+#     freight rate (as panel (a) in the original figure)
+# ------------------------------------------------------------
+
+tau_level <- 15            # horizon to show (after H_match)
+
+x_level_fig <- c(seq(1, 1000, by = 1), seq(1100, 40000, by = 100))
+
+pdf(
+  "figures/gmr_matched_H_levels.pdf",
+  width = 8,
+  height = 5,
+  family = "Times"
+)
+
+setup_fig(
+  xlim = c(0, 40000),
+  ylim = c(0, 30000),
+  ylab = paste0("Expected rate in ", tau_level, " years (USD/day)"),
+  xlab = expression(paste("Current freight rate ", italic(x), " (USD/day)")),
+  vline = theta_fig,
+  title = paste0("Expected freight rate in ", tau_level,
+                 " years, matched at ", H_match, " years")
+)
+
+lines(x_level_fig, expected_ou(x_level_fig, tau_level),
+      col = col_navy, lwd = 2.5, lty = 1)
+
+lines(x_level_fig, expected_gmr_H(x_level_fig, tau_level),
+      col = col_orange, lwd = 2.5, lty = 1)
+
+legend_below(
+  legend = c("OU", "GMR"),
+  col = c(col_navy, col_orange),
+  lty = c(1, 1)
+)
+
+dev.off()
+
+
+# ------------------------------------------------------------
+# Numbers to look at
+# ------------------------------------------------------------
+
+for (x in c(5000, 10000, 20000, 30000, 40000)) {
+
+  p <- match_gmr(x)
+
+  cat(
+    "x =", x,
+    "| sigma_g =", round(p$sigma_g, 3),
+    "| long-run mean =", round(exp(p$theta_g + p$s)),
+    "| diff at 5, 10, 15, 25 years:",
+    round(difference_H(x, c(5, 10, 15, 25))),
+    "\n"
+  )
+
+}
+
+# Expected (H_match = 10):
+#   x = 5000  | sigma_g = 0.258 | long-run mean = 21011 | -1587  0  697  984
+#   x = 10000 | sigma_g = 0.252 | long-run mean = 20223 |  -390  0  155  217
+#   x = 20000 | sigma_g = 0.243 | long-run mean = 19904 |   173  0  -67  -94
+#   x = 30000 | sigma_g = 0.234 | long-run mean = 20062 |   -99  0   43   60
+#   x = 40000 | sigma_g = 0.225 | long-run mean = 20400 |  -732  0  279  390

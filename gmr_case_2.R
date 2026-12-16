@@ -4,7 +4,7 @@
 # ou_case_2.R.
 # ============================================================
 
-dir.create("figures", showWarnings = FALSE, recursive = TRUE
+dir.create("figures", showWarnings = FALSE, recursive = TRUE)
 
 source("gmr_functions.R")
 source("gmr_finite_differences.R")
